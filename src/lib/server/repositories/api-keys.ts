@@ -84,7 +84,22 @@ export class ApiKeyRepository {
     return row ? rowToApiKey(row) : null;
   }
 
-  /** Mark the key used on a successful authentication (Req 9.2 metadata). */
+  /** Combined prefix pre-filter + exact-hash lookup (authentication path). */
+  async findByHashAndPrefix(
+    keyHash: string,
+    prefix: string,
+  ): Promise<PersistedApiKey | null> {
+    const { data, error } = await this.db
+      .from("api_keys")
+      .select()
+      .eq("prefix", prefix)
+      .eq("key_hash", keyHash)
+      .maybeSingle();
+    if (error) throw translatePostgresError(error);
+    const row = firstRow(data) as DbRow | null;
+    return row ? rowToApiKey(row) : null;
+  }
+
   async markUsed(id: string): Promise<void> {
     const { error } = await this.db
       .from("api_keys")

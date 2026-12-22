@@ -25,7 +25,8 @@ export type ApiErrorCode =
   | "PASSWORD_POLICY"
   | "RATE_LIMITED"
   | "BULK_LIMIT_EXCEEDED"
-  | "UPLOAD_REJECTED";
+  | "UPLOAD_REJECTED"
+  | "INTERNAL_ERROR";
 
 /** Documented error code -> HTTP status mapping. */
 export const ERROR_STATUS: Readonly<Record<ApiErrorCode, number>> = {
@@ -43,6 +44,7 @@ export const ERROR_STATUS: Readonly<Record<ApiErrorCode, number>> = {
   RATE_LIMITED: 429, // carries Retry-After signalling
   BULK_LIMIT_EXCEEDED: 422, // bulk generation above 1,000 codes
   UPLOAD_REJECTED: 422, // storage upload rejected (type/size)
+  INTERNAL_ERROR: 500, // unhandled server failure; generic copy, no internals
 };
 
 /** Serialized error envelope body. */
@@ -84,7 +86,9 @@ export function errorToJson(error: unknown): ApiErrorEnvelope {
   }
   return {
     error: {
-      code: "VALIDATION_ERROR",
+      // Unknown failures are never surfaced as client-visible internals;
+      // `withApi` logs the detail server-side and responds with generic copy.
+      code: "INTERNAL_ERROR",
       message: error instanceof Error ? error.message : "Unexpected error",
     },
   };
@@ -168,4 +172,10 @@ export function bulkLimitExceeded(
 
 export function uploadRejected(message = "Upload rejected."): ApiError {
   return new ApiError("UPLOAD_REJECTED", message);
+}
+
+export function internalError(
+  message = "Something went wrong on our side. Please try again.",
+): ApiError {
+  return new ApiError("INTERNAL_ERROR", message);
 }

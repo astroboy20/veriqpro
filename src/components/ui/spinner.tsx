@@ -29,7 +29,7 @@ export function Spinner({
       role="status"
       aria-label={label}
       className={cn(
-        "inline-block animate-spin rounded-full border-current border-t-transparent motion-reduce:animate-[spin_1.5s_linear_infinite]",
+        "inline-block animate-spin rounded-full border-current border-t-transparent motion-reduce:animate-none",
         SIZES[size],
         className,
       )}

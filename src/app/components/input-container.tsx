@@ -24,8 +24,14 @@ interface InputType {
   value: string | any;
   name: string;
   placeholder: string;
-  onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
+  options?: string[];
+  onChange?: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
+  /** Selects report the chosen value directly (no input change event). */
+  onSelect?: (value: string) => void;
 }
+
+const FIELD_CLASS =
+  "h-12 rounded-lg border border-input bg-background p-3 text-sm text-foreground placeholder:text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const InputContainer = ({
   label,
@@ -33,24 +39,26 @@ const InputContainer = ({
   name,
   placeholder,
   variant,
+  options = [],
   onChange,
+  onSelect,
 }: InputType) => {
   const [showPassword, setShowPassword] = useState(false);
 
-  const handlepassword = () => {
+  const handlePassword = () => {
     setShowPassword((prevShowPassword) => !prevShowPassword);
   };
 
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-[14px] font-[500]">{label}</span>
+      <span className="text-sm font-medium">{label}</span>
       {variant === "text" ? (
         <Input
           type="text"
           name={name}
           value={value}
           placeholder={placeholder}
-          className="text-[#00000066] border border-[#00000033] rounded-[4px] h-12 p-3 text-[12px] bg-white "
+          className={FIELD_CLASS}
           onChange={onChange}
           required
         />
@@ -60,22 +68,35 @@ const InputContainer = ({
           name={name}
           value={value}
           placeholder={placeholder}
-          className="text-[#00000066] border border-[#00000033] rounded-[4px] h-12 p-3 text-[12px] bg-white "
+          className={FIELD_CLASS}
           onChange={onChange}
         />
       ) : variant === "select" ? (
-        <Select>
-          <SelectTrigger className="w-full border border-[#00000033] h-12 p-3 rounded-[4px] text-[12px] bg-white text-[#000000A3]">
+        <Select
+          value={value}
+          onValueChange={(next) => {
+            onSelect?.(next);
+          }}
+        >
+          <SelectTrigger className={FIELD_CLASS + " w-full text-left"}>
             <SelectValue placeholder={placeholder} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="light">Mr</SelectItem>
-            <SelectItem value="dark">Mrs</SelectItem>
-            <SelectItem value="system">Miss</SelectItem>
+            {options.map((option) => (
+              <SelectItem key={option} value={option}>
+                {option}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       ) : variant === "text-area" ? (
-        <Textarea placeholder={placeholder} className="border border-[#00000033] min-h-[100px] rounded-[8px]"/>
+        <Textarea
+          name={name}
+          value={value}
+          placeholder={placeholder}
+          onChange={onChange}
+          className="min-h-[100px] rounded-lg border border-input bg-background p-3 text-sm text-foreground placeholder:text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
       ) : variant === "password" ? (
         <div className="relative">
           <Input
@@ -83,17 +104,19 @@ const InputContainer = ({
             name={name}
             value={value}
             placeholder={placeholder}
-            className="text-[#00000066] border border-[#00000033] rounded-[4px] h-12 p-3 text-[12px] bg-white "
+            className={FIELD_CLASS}
             onChange={onChange}
+            required
           />
           <span
-            className="absolute right-3 top-1/2 transform -translate-y-1/2 cursor-pointer"
-            onClick={handlepassword}
+            aria-hidden="true"
+            className="absolute right-3 top-1/2 -translate-y-1/2 transform cursor-pointer text-muted-foreground transition-colors hover:text-foreground"
+            onClick={handlePassword}
           >
             {showPassword ? (
-              <Eye className="w-[18px] h-[18px] text-[#292D3280]" />
+              <Eye className="h-[18px] w-[18px]" />
             ) : (
-              <EyeOff className="w-[18px] h-[18px] text-[#292D3280]" />
+              <EyeOff className="h-[18px] w-[18px]" />
             )}
           </span>
         </div>

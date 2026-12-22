@@ -27,6 +27,7 @@ export const authApi = createApi({
   endpoints: (builder) => ({
     register: builder.mutation<RegisterResponse, RegisterRequest>({
       query: (body) => ({ url: "/auth/register", method: "POST", body }),
+      invalidatesTags: ["Session", "Manufacturer"],
     }),
     verifyOtp: builder.mutation<AuthSuccess, VerifyOtpRequest>({
       query: (body) => ({ url: "/auth/verify-otp", method: "POST", body }),
@@ -34,6 +35,7 @@ export const authApi = createApi({
     }),
     resendOtp: builder.mutation<ResendOtpResponse, ResendOtpRequest>({
       query: (body) => ({ url: "/auth/resend-otp", method: "POST", body }),
+      invalidatesTags: ["Session", "Manufacturer"],
     }),
     login: builder.mutation<AuthSuccess, LoginRequest>({
       query: (body) => ({ url: "/auth/login", method: "POST", body }),

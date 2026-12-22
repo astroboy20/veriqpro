@@ -3,30 +3,33 @@ import { Button } from "@/components/ui/button";
 import { InputContainer } from "../components/input-container";
 import { useRouter } from "next/navigation";
 import { useState, ChangeEvent } from "react";
-import Image from "next/image";
 
 export default function LoginPage() {
   const router = useRouter();
   const [form, setForm] = useState({ email: "", password: "" });
 
-  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleChange = (
+    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+  ) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // TODO: replace with real auth call
+    // TODO: replace with real authApi.login dispatch (task 6 wiring)
     router.push("/dashboard");
   };
 
   return (
     <div>
-      <div className="w-full h-[300px] bg-[url('/images/scan.svg')] bg-cover bg-no-repeat" />
+      <div className="h-[300px] w-full bg-[url('/images/scan.svg')] bg-cover bg-no-repeat" />
       <div className="p-6">
         <div className="flex flex-col gap-8">
           <div className="flex flex-col gap-2 text-center">
-            <h1 className="text-[24px] font-[600]">Welcome back</h1>
-            <p className="text-[14px] font-[400] text-[#00000066]">
+            <h1 className="text-2xl font-semibold leading-tight">
+              Welcome back
+            </h1>
+            <p className="text-sm font-normal text-muted-foreground">
               Sign in to your Veriqpro account
             </p>
           </div>
@@ -49,18 +52,20 @@ export default function LoginPage() {
             />
             <Button
               type="submit"
-              className="w-full rounded-full h-[55px] bg-[#0A2629] text-white hover:bg-[#0A2629] text-[18px] font-[400]"
+              variant="brand"
+              className="h-[55px] w-full rounded-full text-lg font-medium"
             >
               Sign In
             </Button>
-            <p className="text-center text-[14px] font-[400]">
+            <p className="text-center text-base">
               Don&apos;t have an account?{" "}
-              <span
-                className="underline font-[600] cursor-pointer"
+              <button
+                type="button"
+                className="cursor-pointer font-semibold underline transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() => router.push("/register")}
               >
                 Register
-              </span>
+              </button>
             </p>
           </form>
         </div>

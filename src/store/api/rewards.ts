@@ -33,7 +33,6 @@ export const rewardsApi = createApi({
       query: () => "/rewards/leaderboard",
       providesTags: ["Leaderboard"],
       keepUnusedDataFor: LEADERBOARD_POLLING_INTERVAL_MS / 1000,
-      pollingInterval: LEADERBOARD_POLLING_INTERVAL_MS,
     }),
     recyclingCheckIn: builder.mutation<
       RecyclingCheckInResponse,
@@ -50,3 +49,15 @@ export const {
   useGetLeaderboardQuery,
   useRecyclingCheckInMutation,
 } = rewardsApi;
+
+/**
+ * Centralized leaderboard hook: applies the Requirement 5.7 polling cadence
+ * (<= 60 s) plus focus refetch so consuming screens never hand-roll timers.
+ */
+export const useLeaderboardQuery = (): ReturnType<
+  typeof useGetLeaderboardQuery
+> =>
+  useGetLeaderboardQuery(undefined, {
+    pollingInterval: LEADERBOARD_POLLING_INTERVAL_MS,
+    refetchOnFocus: true,
+  });

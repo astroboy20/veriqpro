@@ -19,10 +19,18 @@ export const verifyApi = createApi({
   endpoints: (builder) => ({
     verifyToken: builder.query<VerifyResult, string>({
       query: (token) => `/verify/${encodeURIComponent(token)}`,
-      // No caching: each mount/subscription re-issues the request.
-      refetchOnMountOrArgChange: true,
     }),
   }),
 });
 
 export const { useVerifyTokenQuery } = verifyApi;
+
+/**
+ * Centralized verification hook: forces a fresh request on every mount even
+ * for a repeat scan of the same token, so a Scan_Event is always recorded
+ * (Req 4.4). Pairs with the slice-level `keepUnusedDataFor: 0`.
+ */
+export const useVerifyScan = (
+  token: string,
+): ReturnType<typeof useVerifyTokenQuery> =>
+  useVerifyTokenQuery(token, { refetchOnMountOrArgChange: true });

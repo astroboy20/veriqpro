@@ -16,6 +16,8 @@ import {
   type FetchArgs,
 } from "@reduxjs/toolkit/query/react";
 
+import { ERROR_STATUS } from "@/lib/core/errors";
+
 /** Typed client-side error carried in RTK Query `error` fields. */
 export interface ApiClientError {
   status: number;
@@ -29,30 +31,36 @@ const rawBaseQuery = fetchBaseQuery({
   credentials: "include",
 });
 
-interface ErrorEnvelopeShape {
-  error?: { code?: unknown; message?: unknown };
+/** Documented taxonomy codes, validated against the shared `errors.ts` map. */
+const KNOWN_CODES: ReadonlySet<string> = new Set(Object.keys(ERROR_STATUS));
+
+/** True when `code` is one of the documented server taxonomy codes. */
+export function isKnownApiErrorCode(code: string): boolean {
+  return KNOWN_CODES.has(code);
 }
 
 /** Normalize any failure payload into `ApiClientError`. */
-function normalizeError(status: number, data: unknown): ApiClientError {
-  if (
-    typeof data === "object" &&
-    data !== null &&
-    "error" in data &&
-    typeof (data as ErrorEnvelopeShape).error === "object" &&
-    (data as ErrorEnvelopeShape).error !== null
-  ) {
-    const envelope = (data as ErrorEnvelopeShape).error;
-    const code = typeof envelope.code === "string" && envelope.code.length > 0
-      ? envelope.code
-      : "UNKNOWN_ERROR";
+function normalizeError(status: number | string, data: unknown): ApiClientError {
+  // fetchBaseQuery reports transport/parser failures as string statuses.
+  const numericStatus = typeof status === "number" ? status : 0;
+  const envelope =
+    typeof data === "object" && data !== null
+      ? (data as { error?: unknown }).error
+      : undefined;
+  if (typeof envelope === "object" && envelope !== null) {
+    const fields = envelope as { code?: unknown; message?: unknown };
+    const rawCode = typeof fields.code === "string" ? fields.code : "";
+    // Documented taxonomy codes pass through untouched; undocumented codes
+    // are preserved for forward compatibility, and missing codes fall back
+    // to UNKNOWN_ERROR.
+    const code = rawCode.length > 0 ? rawCode : "UNKNOWN_ERROR";
     const message =
-      typeof envelope.message === "string" && envelope.message.length > 0
-        ? envelope.message
+      typeof fields.message === "string" && fields.message.length > 0
+        ? fields.message
         : "The request could not be completed.";
-    return { status, code, message };
+    return { status: numericStatus, code, message };
   }
-  if (status === 0 || status === undefined) {
+  if (numericStatus === 0) {
     return {
       status: 0,
       code: "NETWORK_ERROR",
@@ -60,10 +68,10 @@ function normalizeError(status: number, data: unknown): ApiClientError {
     };
   }
   return {
-    status,
-    code: status >= 500 ? "UNKNOWN_ERROR" : "VALIDATION_ERROR",
+    status: numericStatus,
+    code: numericStatus >= 500 ? "UNKNOWN_ERROR" : "VALIDATION_ERROR",
     message:
-      status >= 500
+      numericStatus >= 500
         ? "Something went wrong on our side. Please try again."
         : "The request was rejected.",
   };
@@ -86,7 +94,10 @@ export const baseQuery: BaseQueryFn<
 
   if (result.error) {
     return {
-      error: normalizeError(result.error.status, result.error.data),
+      error: normalizeError(
+        result.error.status,
+        result.error.data,
+      ),
     };
   }
 

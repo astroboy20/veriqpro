@@ -1,29 +1,17 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
-
+/**
+ * App shell wrapper.
+ *
+ * The mobile-only gate from the static mock UI is intentionally removed: the
+ * responsive dashboard must render correctly at 375/768/1280 px (Requirements
+ * 11.1–11.4), so all viewports render the app and screens themselves choose
+ * responsive Tailwind layouts.
+ */
 export default function Wrapper({ children }: { children: React.ReactNode }) {
-  const [isMounted, setIsMounted] = useState(false);
-  const isMobile = useMediaQuery("(max-width: 768px)");
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
-
-  if (!isMounted) {
-    return null;
-  }
-
-  if (!isMobile) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-gray-100 text-gray-800">
-        <p className="text-xl font-medium">
-          Please access this site from a mobile device for the best experience.
-        </p>
-      </div>
-    );
-  }
-
-  return <>{children}</>;
+  return (
+    <div className="flex min-h-screen w-full flex-col bg-background text-foreground">
+      {children}
+    </div>
+  );
 }

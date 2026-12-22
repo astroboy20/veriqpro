@@ -1,15 +1,21 @@
 import type { Metadata } from "next";
-import { Inter, Faustina } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import Wrapper from "@/components/wrapper";
+import { StoreProvider } from "@/store/provider";
+import { cn } from "@/lib/utils";
 
-const inter = Inter({ subsets: ["latin"] });
-const faustina = Faustina({
-  weight: ["300", "400", "500", "600", "700", "800"],
-  style: ["normal", "italic"],
-  display: "swap",
+/**
+ * Inter: a neutral, highly legible UI sans with tabular figures — it carries
+ * dense dashboard analytics, form-heavy onboarding, and the mobile-first
+ * consumer screens, and it satisfies the >= 14px readability requirement
+ * (Requirement 10.6) without the display-serif quirks of the previous font.
+ * The exposed CSS variable feeds the `font-sans` token in tailwind.config.ts.
+ */
+const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-faustina",
+  display: "swap",
+  variable: "--font-inter",
 });
 
 export const metadata: Metadata = {
@@ -24,8 +30,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={faustina.className}>
-        <Wrapper>{children}</Wrapper>
+      <body className={cn(inter.variable, "font-sans")}>
+        <StoreProvider>
+          <Wrapper>{children}</Wrapper>
+        </StoreProvider>
       </body>
     </html>
   );

@@ -51,14 +51,14 @@ Implement the approved VeriQPro MVP design on top of the existing Next.js 15 / R
     - Build `src/lib/server/__tests__/supabase-mock.ts` (in-memory tables, unique indexes, 23505/23514 simulation); test code insert retry, duplicate-name conflict translation, ledger append + totals
     - _Requirements: 2.4, 3.7_
 
-- [ ] 4. Implement Redux store, RTK Query slices, and shared async-state UI
-  - [ ] 4.1 Create store and provider
+- [x] 4. Implement Redux store, RTK Query slices, and shared async-state UI
+  - [x] 4.1 Create store and provider
     - `src/store/index.ts` (`makeStore`, `RootState`, `AppDispatch`, typed hooks), `src/store/provider.tsx` mounted in `src/app/layout.tsx`; `src/store/api/base.ts` shared `fetchBaseQuery` anchored at `/api/v1`, `credentials: "include"`, unwrapping `{data}` envelopes and normalizing `{error:{code,message}}` into typed errors
     - _Requirements: 9.4, 9.5_
-  - [ ] 4.2 Implement API slices (`src/store/api/`)
+  - [x] 4.2 Implement API slices (`src/store/api/`)
     - `authApi`, `productLinesApi`, `codesApi`, `verifyApi` (no caching, `refetchOnMountOrArgChange`), `rewardsApi` (leaderboard polling ≤60 s), `analyticsApi` (polling ≤30 s), `apiKeysApi`; typed request/response interfaces from `core/types.ts`; exported hooks; `invalidatesTags` on all mutations
     - _Requirements: 5.7, 6.8_
-  - [ ] 4.3 Implement shared UI components and Tailwind design tokens
+  - [x] 4.3 Implement shared UI components and Tailwind design tokens
     - `Spinner`, `Skeleton` (card/list/chart variants), `QueryState` (pending/empty/rejected/fulfilled render props with retry), `ErrorBanner`, `EmptyState`, `Toast` in `src/components/ui/`; `src/lib/ui/tokens.ts` chart tokens; update `globals.css` and `tailwind.config.ts` to the dark-accent token palette with Tailwind-only styling (rounded cards, gradient accents, transitions, glassmorphism dashboard cards)
     - _Requirements: 10.6, 11.1_
   - [ ]* 4.4 Write RTK slice unit tests
@@ -66,13 +66,13 @@ Implement the approved VeriQPro MVP design on top of the existing Next.js 15 / R
     - _Requirements: 5.7, 6.8_
 
 - [ ] 5. Implement API middleware, error envelope, session/OTP/API-key auth, and rate limiting
-  - [ ] 5.1 Implement `withApi` wrapper and Zod boundary validation
+  - [-] 5.1 Implement `withApi` wrapper and Zod boundary validation
     - Structured `{error:{code,message}}` responses with documented status codes; centralized Postgres error translation; Zod schemas for every request body/query at the API boundary
     - _Requirements: 8.6, 9.5_
-  - [ ] 5.2 Implement session, OTP, and API-key auth (`src/lib/server/auth/`)
+  - [-] 5.2 Implement session, OTP, and API-key auth (`src/lib/server/auth/`)
     - HttpOnly+Secure+SameSite=Lax session cookie with opaque id, 24 h sliding expiry against `sessions`; OTP generation/hashed storage/expiry/resend cooldown/lockout after 5 attempts; API-key auth via SHA-256 hash lookup with prefix pre-filter, timing-safe compare, `last_used_at` recording, revoked keys rejected; bcrypt cost 12 with constant-time login failure paths; CSRF origin check + same-origin token for cookie-authenticated mutations
     - _Requirements: 1.4, 1.7, 8.3, 8.4, 9.2_
-  - [ ] 5.3 Implement rate limiter (`src/lib/server/rate-limit.ts`)
+  - [-] 5.3 Implement rate limiter (`src/lib/server/rate-limit.ts`)
     - Token-bucket factory: 10 req/IP/min for auth endpoints, 500 req/min for API-key endpoints; `429` responses include `Retry-After`
     - _Requirements: 8.7, 9.6_
   - [ ] 5.4 Implement `src/middleware.ts`

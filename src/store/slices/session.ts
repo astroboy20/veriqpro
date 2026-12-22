@@ -41,6 +41,5 @@ export const sessionSlice = createSlice({
 export const { sessionEstablished, sessionCleared, setNextPath } =
   sessionSlice.actions;
 
-export type { SessionState };
 
 export default sessionSlice.reducer;

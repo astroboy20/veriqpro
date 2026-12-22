@@ -63,15 +63,12 @@ export function getServerEnv(): ServerEnv {
     throw new MissingEnvError(missing);
   }
   cached = {
-    SESSION_SECRET: requirePresent(values.SESSION_SECRET, "SESSION_SECRET"),
-    OTP_SECRET: requirePresent(values.OTP_SECRET, "OTP_SECRET"),
-    SUPABASE_URL: requirePresent(values.SUPABASE_URL, "SUPABASE_URL"),
-    SUPABASE_SERVICE_ROLE_KEY: requirePresent(
-      values.SUPABASE_SERVICE_ROLE_KEY,
-      "SUPABASE_SERVICE_ROLE_KEY",
-    ),
-    SUPABASE_ANON_KEY: requirePresent(values.SUPABASE_ANON_KEY, "SUPABASE_ANON_KEY"),
-    RESEND_API_KEY: requirePresent(values.RESEND_API_KEY, "RESEND_API_KEY"),
+    SESSION_SECRET: values.SESSION_SECRET!,
+    OTP_SECRET: values.OTP_SECRET!,
+    SUPABASE_URL: values.SUPABASE_URL!,
+    SUPABASE_SERVICE_ROLE_KEY: values.SUPABASE_SERVICE_ROLE_KEY!,
+    SUPABASE_ANON_KEY: values.SUPABASE_ANON_KEY!,
+    RESEND_API_KEY: values.RESEND_API_KEY!,
   };
   return cached;
 }

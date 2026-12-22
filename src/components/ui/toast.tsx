@@ -39,7 +39,7 @@ export function Toast({
     <div
       role="status"
       className={cn(
-        "pointer-events-auto flex w-full max-w-sm flex-col gap-1 rounded-2xl border bg-card/90 p-4 shadow-lg backdrop-blur transition-opacity duration-300 motion-reduce:transition-none",
+        "pointer-events-auto flex w-full max-w-sm flex-col gap-1 rounded-2xl border bg-white/70 p-4 text-foreground shadow-lg backdrop-blur transition-opacity duration-300 motion-reduce:transition-none dark:bg-slate-900/70",
         toast.variant === "success" && "border-emerald-400/40",
         toast.variant === "error" && "border-destructive/40",
         visible ? "opacity-100" : "opacity-0",

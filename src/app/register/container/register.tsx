@@ -1,9 +1,39 @@
 "use client";
 import { ArrowLeft, ArrowUp } from "lucide-react";
-import React, { ChangeEvent, useState } from "react";
+import React, { ChangeEvent, useMemo, useState } from "react";
 import { InputContainer } from "../../components/input-container";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
+
+const COUNTRIES = [
+  "Nigeria",
+  "United Kingdom",
+  "United States",
+  "Kenya",
+  "Ghana",
+  "South Africa",
+];
+
+const COMPANY_SIZES = ["1-10", "11-50", "51-200", "201-1000", "Above 1000"];
+
+/** Selectable years from the current year back to 1900 (most recent first). */
+function yearOptions(): string[] {
+  const current = new Date().getFullYear();
+  return Array.from({ length: current - 1899 }, (_, i) =>
+    String(current - i),
+  );
+}
+
+/** Client-side mirror of the server password policy (Requirement 1.7). */
+function passwordIssues(pw: string): string[] {
+  const issues: string[] = [];
+  if (pw.length < 8) issues.push("at least 8 characters");
+  if (!/[A-Z]/.test(pw)) issues.push("an uppercase letter");
+  if (!/[a-z]/.test(pw)) issues.push("a lowercase letter");
+  if (!/\d/.test(pw)) issues.push("a digit");
+  if (!/[^A-Za-z0-9]/.test(pw)) issues.push("a special character");
+  return issues;
+}
 
 const Register = () => {
   const router = useRouter();
@@ -24,154 +54,259 @@ const Register = () => {
     description: "",
   });
 
-  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+  const [logoName, setLogoName] = useState<string | null>(null);
+  const [step, setStep] = useState<1 | 2>(1);
+
+  const passwordProblems = useMemo(
+    () => passwordIssues(form.password),
+    [form.password],
+  );
+
+  /** Fields required before advancing from step 1 to step 2. */
+  const stepOneComplete =
+    form.holderName.trim() !== "" &&
+    form.holderEmail.trim() !== "" &&
+    form.password.length > 0 &&
+    passwordProblems.length === 0;
+
+  const stepTwoComplete =
+    form.companyName.trim() !== "" &&
+    form.companyEmail.trim() !== "" &&
+    form.address.trim() !== "" &&
+    form.city.trim() !== "" &&
+    form.country !== "" &&
+    form.industryType.trim() !== "" &&
+    form.companySize !== "" &&
+    form.yearEstablished !== "";
+
+  const handleChange = (
+    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+  ) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  };
+
+  /** Selects report their value directly (no DOM event object). */
+  const handleSelect = (name: string, value: string) => {
+    setForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleLogo = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    setLogoName(file ? file.name : null);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // TODO: replace with real API call
+    if (!stepTwoComplete) return;
+    // TODO: replace with real authApi.register dispatch (task 6 wiring)
     router.push("/otp");
   };
 
   return (
     <div>
-      <div className="w-full h-[400px] bg-[url('/images/scan.svg')] bg-cover bg-no-repeat relative">
-        <div
-          className="absolute top-[12%] left-[5%] cursor-pointer"
-          onClick={() => router.push("/")}
+      <div className="relative h-[220px] w-full bg-[url('/images/scan.svg')] bg-cover bg-no-repeat">
+        <button
+          type="button"
+          aria-label="Go back"
+          onClick={() => {
+            if (step === 2) setStep(1);
+            else router.push("/");
+          }}
+          className="absolute left-[5%] top-[12%] cursor-pointer rounded-full bg-background/80 p-2 text-foreground backdrop-blur transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowLeft />
-        </div>
+        </button>
       </div>
       <div className="p-6">
         <div className="flex flex-col gap-8">
-          <h1 className="text-[24px] font-[600] text-center">
-            Welcome to Veriqpro
-          </h1>
+          <div className="flex flex-col gap-2 text-center">
+            <h1 className="text-2xl font-semibold leading-tight">
+              {step === 1
+                ? "Create your account"
+                : "Tell us about your company"}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Step {step} of 2 —{" "}
+              {step === 1
+                ? "account holder details"
+                : "company profile and branding"}
+            </p>
+          </div>
+
           <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-            <InputContainer
-              label="Holder's name"
-              value={form.holderName}
-              variant="text"
-              name="holderName"
-              placeholder="Patricia Wilson"
-              onChange={handleChange}
-            />
-            <InputContainer
-              label="Holder's email address"
-              value={form.holderEmail}
-              variant="email"
-              name="holderEmail"
-              placeholder="Patriciawilson28@gmail.com"
-              onChange={handleChange}
-            />
-            <InputContainer
-              label="Password"
-              value={form.password}
-              variant="password"
-              name="password"
-              placeholder="****************"
-              onChange={handleChange}
-            />
-            <InputContainer
-              label="Company's name"
-              value={form.companyName}
-              variant="text"
-              name="companyName"
-              placeholder="Diageo"
-              onChange={handleChange}
-            />
-            <InputContainer
-              label="Company's email address"
-              value={form.companyEmail}
-              variant="email"
-              name="companyEmail"
-              placeholder="Diageobrands@yahoo.com"
-              onChange={handleChange}
-            />
-            <InputContainer
-              label="Address"
-              value={form.address}
-              variant="text"
-              name="address"
-              placeholder="Southampton road"
-              onChange={handleChange}
-            />
-            <InputContainer
-              label="City"
-              value={form.city}
-              variant="text"
-              name="city"
-              placeholder="Lagos"
-              onChange={handleChange}
-            />
-            <InputContainer
-              label="Country"
-              value={form.country}
-              variant="select"
-              name="country"
-              placeholder="Country"
-            />
-            <InputContainer
-              label="Industry Type"
-              value={form.industryType}
-              variant="text"
-              name="industryType"
-              placeholder="Alcohol beverage company"
-              onChange={handleChange}
-            />
-            <InputContainer
-              label="Company size"
-              value={form.companySize}
-              variant="select"
-              name="companySize"
-              placeholder="Above 3000"
-            />
-            <InputContainer
-              label="Year established"
-              value={form.yearEstablished}
-              variant="select"
-              name="yearEstablished"
-              placeholder="2000"
-            />
-            <InputContainer
-              label="Website"
-              value={form.website}
-              variant="text"
-              name="website"
-              placeholder="diageo.com"
-              onChange={handleChange}
-            />
-            <InputContainer
-              label="Company description"
-              value={form.description}
-              variant="text-area"
-              name="description"
-              placeholder="Diageo plc is a British multinational alcoholic beverage company..."
-            />
-            <div className="flex flex-col gap-2">
-              <span className="text-[14px] font-[500]">Company logo</span>
-              <label
-                htmlFor="upload"
-                className="flex items-center gap-3 rounded-[4px] w-fit p-3 border border-[#00000033] text-[14px] font-[500] cursor-pointer"
-              >
-                <input type="file" id="upload" className="hidden" accept="image/*" />
-                <ArrowUp /> Upload logo
-              </label>
-              <p className="text-[12px] font-[400]">
-                By confirming registration, you agree to our terms and
-                conditions.
-              </p>
-            </div>
-            <div>
-              <Button
-                type="submit"
-                className="w-full rounded-full h-[55px] bg-[#0A2629] text-white hover:bg-[#0A2629] text-[18px] font-[400]"
-              >
-                Confirm Registration
-              </Button>
-            </div>
+            {step === 1 && (
+              <div className="flex flex-col gap-6">
+                <InputContainer
+                  label="Holder's name"
+                  value={form.holderName}
+                  variant="text"
+                  name="holderName"
+                  placeholder="Patricia Wilson"
+                  onChange={handleChange}
+                />
+                <InputContainer
+                  label="Holder's email address"
+                  value={form.holderEmail}
+                  variant="email"
+                  name="holderEmail"
+                  placeholder="Patriciawilson28@gmail.com"
+                  onChange={handleChange}
+                />
+                <div className="flex flex-col gap-2">
+                  <InputContainer
+                    label="Password"
+                    value={form.password}
+                    variant="password"
+                    name="password"
+                    placeholder="****************"
+                    onChange={handleChange}
+                  />
+                  <div aria-live="polite" className="text-sm">
+                    {form.password.length === 0 ? (
+                      <p className="text-muted-foreground">
+                        At least 8 characters with uppercase, lowercase, a digit
+                        and a special character.
+                      </p>
+                    ) : passwordProblems.length > 0 ? (
+                      <p className="text-destructive" role="alert">
+                        Password needs {passwordProblems.join(", ")}.
+                      </p>
+                    ) : (
+                      <p className="text-emerald-600">
+                        Password meets all requirements.
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="brand"
+                  disabled={!stepOneComplete}
+                  className="h-[55px] w-full rounded-full text-lg font-medium"
+                  onClick={() => setStep(2)}
+                >
+                  Continue
+                </Button>
+              </div>
+            )}
+
+            {step === 2 && (
+              <div className="flex flex-col gap-6">
+                <InputContainer
+                  label="Company's name"
+                  variant="text"
+                  value={form.companyName}
+                  name="companyName"
+                  placeholder="Diageo"
+                  onChange={handleChange}
+                />
+                <InputContainer
+                  label="Company's email address"
+                  variant="email"
+                  value={form.companyEmail}
+                  name="companyEmail"
+                  placeholder="Diageobrands@yahoo.com"
+                  onChange={handleChange}
+                />
+                <InputContainer
+                  label="Address"
+                  variant="text"
+                  value={form.address}
+                  name="address"
+                  placeholder="Southampton road"
+                  onChange={handleChange}
+                />
+                <InputContainer
+                  label="City"
+                  variant="text"
+                  value={form.city}
+                  name="city"
+                  placeholder="Lagos"
+                  onChange={handleChange}
+                />
+                <InputContainer
+                  label="Country"
+                  variant="select"
+                  value={form.country}
+                  name="country"
+                  placeholder="Select country"
+                  options={COUNTRIES}
+                  onSelect={(value) => handleSelect("country", value)}
+                />
+                <InputContainer
+                  label="Industry Type"
+                  variant="text"
+                  value={form.industryType}
+                  name="industryType"
+                  placeholder="Alcohol beverage company"
+                  onChange={handleChange}
+                />
+                <InputContainer
+                  label="Company size"
+                  variant="select"
+                  value={form.companySize}
+                  name="companySize"
+                  placeholder="Select company size"
+                  options={COMPANY_SIZES}
+                  onSelect={(value) => handleSelect("companySize", value)}
+                />
+                <InputContainer
+                  label="Year established"
+                  variant="select"
+                  value={form.yearEstablished}
+                  name="yearEstablished"
+                  placeholder="Select year"
+                  options={yearOptions()}
+                  onSelect={(value) => handleSelect("yearEstablished", value)}
+                />
+                <InputContainer
+                  label="Website"
+                  variant="text"
+                  value={form.website}
+                  name="website"
+                  placeholder="diageo.com"
+                  onChange={handleChange}
+                />
+                <InputContainer
+                  label="Company description"
+                  variant="text-area"
+                  value={form.description}
+                  name="description"
+                  placeholder="Diageo plc is a British multinational alcoholic beverage company..."
+                  onChange={handleChange}
+                />
+                <div className="flex flex-col gap-2">
+                  <span className="text-sm font-medium">Company logo</span>
+                  <label
+                    htmlFor="upload"
+                    className="flex w-fit cursor-pointer items-center gap-3 rounded-lg border border-input p-3 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <input
+                      type="file"
+                      id="upload"
+                      className="hidden"
+                      accept="image/*"
+                      onChange={handleLogo}
+                    />
+                    <ArrowUp /> {logoName ?? "Upload logo"}
+                  </label>
+                  <p className="text-sm text-muted-foreground">
+                    By confirming registration, you agree to our terms and
+                    conditions.
+                  </p>
+                </div>
+                <div>
+                  <Button
+                    type="submit"
+                    variant="brand"
+                    disabled={!stepTwoComplete}
+                    className="h-[55px] w-full rounded-full text-lg font-medium"
+                  >
+                    Confirm Registration
+                  </Button>
+                </div>
+              </div>
+            )}
           </form>
         </div>
       </div>

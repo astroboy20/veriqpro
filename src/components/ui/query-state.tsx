@@ -2,8 +2,10 @@
 
 import type { ReactNode } from "react";
 
-import { ApiClientError } from "@/store/api/base";
+import type { ApiClientError } from "@/store/api/base";
 
+import { EmptyState } from "./empty-state";
+import { ErrorBanner } from "./error-banner";
 import { Skeleton, type SkeletonVariant } from "./skeleton";
 
 /**
@@ -24,6 +26,8 @@ import { Skeleton, type SkeletonVariant } from "./skeleton";
 export interface QueryStateProps<T> {
   /** RTK Query `isLoading`/`isFetching`-driven pending flag. */
   isLoading: boolean;
+  /** True when the query rejected (takes precedence over `error` when set). */
+  isError?: boolean;
   /** Typed error from the shared base query normalization. */
   error?: ApiClientError | null;
   /** True when the query fulfilled with an empty result (list/array/0 rows). */
@@ -34,11 +38,15 @@ export interface QueryStateProps<T> {
   skeletonVariant?: SkeletonVariant;
   /** Optional class applied to the pending skeleton. */
   skeletonClassName?: string;
+  /** Optional pending-state override (defaults to the Skeleton variant). */
+  renderPending?: () => ReactNode;
   /** Optional empty-state copy overrides. */
   emptyTitle?: string;
   emptyDescription?: string;
   /** Optional node rendered inside the empty state (e.g. a CTA button). */
   emptyAction?: ReactNode;
+  /** Optional render prop for the empty state (defaults to EmptyState). */
+  renderEmpty?: () => ReactNode;
   /** Optional render prop for the rejected state (defaults to ErrorBanner). */
   renderError?: (error: ApiClientError, retry?: () => void) => ReactNode;
   /** Render prop receiving the typed fulfilled data. */
@@ -47,32 +55,44 @@ export interface QueryStateProps<T> {
 
 export function QueryState<T>({
   isLoading,
-  error,
+  isError = false,
+  error = null,
   isEmpty = false,
   onRetry,
   skeletonVariant = "list",
   skeletonClassName,
+  renderPending,
   emptyTitle = "Nothing here yet",
   emptyDescription,
   emptyAction,
+  renderEmpty,
   renderError,
   children,
   data,
 }: QueryStateProps<T> & { data: T | undefined }): ReactNode {
   if (isLoading) {
-    return (
+    return renderPending ? (
+      renderPending()
+    ) : (
       <Skeleton variant={skeletonVariant} className={skeletonClassName} />
     );
   }
-  if (error) {
+  if (isError || error) {
+    const failure: ApiClientError = error ?? {
+      status: 0,
+      code: "UNKNOWN_ERROR",
+      message: "The request could not be completed.",
+    };
     return renderError ? (
-      renderError(error, onRetry)
+      renderError(failure, onRetry)
     ) : (
-      <ErrorBanner error={error} onRetry={onRetry} />
+      <ErrorBanner error={failure} onRetry={onRetry} />
     );
   }
   if (isEmpty) {
-    return (
+    return renderEmpty ? (
+      renderEmpty()
+    ) : (
       <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
     );
   }

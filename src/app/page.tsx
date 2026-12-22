@@ -1,38 +1,47 @@
 "use client";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 export default function Home() {
   const router = useRouter();
   return (
-    <main className="">
-      <div className="h-[400px] bg-[url('/images/scan.svg')] bg-cover bg-no-repeat"></div>
-      <div className="text-center mt-10  flex flex-col gap-[54px]">
-        <div className="flex flex-col gap-6">
-          <h1 className="text-[24px] font-[600]">Welcome to Veriqpro</h1>
-          <p className="text-[18px] font-[400] px-10">
-            Before you proceed, take few minutes to complete this account
-            authentication process
-          </p>
-        </div>
-
-        <div className="px-6 flex flex-col gap-3">
-          <Button
-            onClick={() => router.push("/register")}
-            className="w-full rounded-full h-[55px] bg-[#0A2629] text-white hover:bg-[#0A2629] text-[18px] font-[400]"
-          >
-            Proceed
-          </Button>
-          <p className="text-center text-[14px] font-[400]">
-            Already have an account?{" "}
-            <span
-              className="underline font-[600] cursor-pointer"
-              onClick={() => router.push("/login")}
-            >
-              Sign in
+    <main className="flex min-h-[100dvh] flex-col">
+      <div className="flex flex-1 flex-col">
+        <div className="h-[45vh] bg-[url('/images/scan.svg')] bg-cover bg-no-repeat" />
+        <div className="flex flex-1 flex-col items-center justify-between gap-10 px-6 pb-10 pt-8 text-center">
+          <div className="flex flex-col gap-4">
+            <span className="mx-auto w-fit rounded-full bg-accent px-3 py-1 text-sm font-medium text-accent-foreground">
+              Product authentication
             </span>
-          </p>
+            <h1 className="text-3xl font-semibold leading-tight">
+              Welcome to Veriqpro
+            </h1>
+            <p className="text-lg leading-relaxed text-muted-foreground">
+              Take a few minutes to complete the account authentication
+              process and start protecting your brand.
+            </p>
+          </div>
+
+          <div className="flex w-full max-w-md flex-col gap-3">
+            <Button
+              variant="brand"
+              size="lg"
+              className="h-[55px] w-full rounded-full text-lg font-medium"
+              onClick={() => router.push("/register")}
+            >
+              Proceed
+            </Button>
+            <p className="text-base">
+              Already have an account?{" "}
+              <button
+                type="button"
+                className="cursor-pointer font-semibold text-primary underline transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() => router.push("/login")}
+              >
+                Sign in
+              </button>
+            </p>
+          </div>
         </div>
       </div>
     </main>

@@ -13,9 +13,16 @@ import type {
   GenerateCodeRequest,
   ULID,
 } from "@/lib/core/types";
+import { productLinesApi } from "./product-lines";
 import { baseQuery } from "./base";
 
 const productLineTag = (id: ULID) => ({ type: "ProductLine" as const, id });
+
+/** Cross-slice invalidation: refresh cached product-line code counts. */
+const invalidateProductLineCaches = (productLineId: ULID) => [
+  { type: "ProductLines" as const },
+  { type: "ProductLine" as const, id: productLineId },
+];
 
 export const codesApi = createApi({
   reducerPath: "codesApi",
@@ -28,6 +35,16 @@ export const codesApi = createApi({
         "Codes",
         productLineTag(productLineId),
       ],
+      // Tags are slice-scoped, so also refresh productLinesApi caches whose
+      // cached code counts and detail views depend on the new code row.
+      onQueryStarted: async ({ productLineId }, { dispatch, queryFulfilled }) => {
+        dispatch(
+          productLinesApi.util.invalidateTags(
+            invalidateProductLineCaches(productLineId),
+          ),
+        );
+        await queryFulfilled;
+      },
     }),
     generateBulkCodes: builder.mutation<
       CodeDto[],
@@ -38,6 +55,14 @@ export const codesApi = createApi({
         "Codes",
         productLineTag(productLineId),
       ],
+      onQueryStarted: async ({ productLineId }, { dispatch, queryFulfilled }) => {
+        dispatch(
+          productLinesApi.util.invalidateTags(
+            invalidateProductLineCaches(productLineId),
+          ),
+        );
+        await queryFulfilled;
+      },
     }),
     listCodes: builder.query<CodeDto[], ULID>({
       query: (productLineId) =>
