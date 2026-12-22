@@ -34,17 +34,17 @@ Implement the approved VeriQPro MVP design on top of the existing Next.js 15 / R
     - Example tests pinning tier boundaries (499/500/1999/2000/4999/5000), award defaults 10/20, password boundary lengths 7/8, codec tamper examples
     - _Requirements: 1.7, 5.5, 7.2_
 
-- [-] 3. Implement Supabase persistence layer (schema, RLS, repositories)
-  - [-] 3.1 Create schema migration SQL under `supabase/migrations/`
+- [x] 3. Implement Supabase persistence layer (schema, RLS, repositories)
+  - [x] 3.1 Create schema migration SQL under `supabase/migrations/`
     - Tables per the design: `manufacturers`, `otp_challenges`, `sessions`, `product_lines` (unique (manufacturer_id, name), threshold check ≥2, recycling flag, key_version), `product_line_key_history`, `codes` (unique serial), `consumers`, `points_ledger` (append-only, window index), `scan_events` (serial-window and created_at indexes), `recycling_centres`, `alerts`, `api_keys`; ULID ids generated server-side
     - _Requirements: 2.3, 2.4, 3.5, 3.7, 8.3_
-  - [-] 3.2 Implement RLS policies, Postgres functions, and storage bucket setup
+  - [x] 3.2 Implement RLS policies, Postgres functions, and storage bucket setup
     - Enable RLS on all manufacturer-scoped tables plus `sessions`/`otp_challenges`; owner policies keyed on `app.manufacturer_id` session claim; no anon privileges on encryption-key/history, password_hash, OTP, or API-key tables; `insert_code_unique` RPC (surfaces `23505`), `ledger_total_for_consumer` totals function, transactional award RPC; private `product-images` bucket with server-route-only upload policy
     - _Requirements: 8.5, 8.1, 9.2_
-  - [-] 3.3 Implement `src/lib/server/supabase/server.ts`
+  - [x] 3.3 Implement `src/lib/server/supabase/server.ts`
     - Service-role client factory (`persistSession: false`) that sets the `app.manufacturer_id` / `app.consumer_id` claims per request; import-restricted to server code only (lint guard so nothing under `src/store/**` or client components can import it)
     - _Requirements: 8.1_
-  - [ ] 3.4 Implement repositories (`src/lib/server/repositories/`)
+  - [x] 3.4 Implement repositories (`src/lib/server/repositories/`)
     - manufacturers, product-lines, codes (retry-on-23505 ≤3 via `insert_code_unique`), scan-events, consumers, points-ledger (append + totals refresh), recycling-centres, alerts, api-keys; each repository takes an injected Supabase client, maps snake_case↔camelCase, translates Postgres error codes (`23505`→conflict codes, `23514`→`VALIDATION_ERROR`), and applies explicit `manufacturer_id` filters alongside RLS
     - _Requirements: 2.3, 2.4, 3.5, 3.6, 3.7, 8.5_
   - [ ]* 3.5 Write unit tests for repositories against the mocked Supabase client

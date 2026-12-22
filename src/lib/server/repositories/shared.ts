@@ -10,6 +10,8 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { ulid } from "ulid";
+
 import { ApiError, serialCollision, validationError } from "@/lib/core/errors";
 
 /** Minimal client surface repositories depend on (satisfied by supabase-js). */
@@ -161,4 +163,37 @@ export function clampPage(page: number, pageSize: number): { from: number; to: n
   const safeSize = Math.min(1000, Math.max(1, Math.floor(pageSize)));
   const from = (safePage - 1) * safeSize;
   return { from, to: from + safeSize - 1 };
+}
+
+/* ------------------------------------------------------------------ */
+/* Row helpers                                                         */
+/* ------------------------------------------------------------------ */
+
+/** New ULID primary key; repositories generate ids server-side (design). */
+export function newRecordId(): string {
+  return ulid();
+}
+
+/** Loose row shape produced by supabase-js for untyped clients. */
+export type DbRow = Record<string, unknown>;
+
+/** First row of a select-array result, or null when the result is empty. */
+export function firstRow<T = DbRow>(data: unknown): T | null {
+  if (Array.isArray(data)) {
+    return (data[0] as T | undefined) ?? null;
+  }
+  return (data as T | null) ?? null;
+}
+
+/**
+ * True when a Postgres unique-violation mentions the given column/constraint
+ * fragment (e.g. "holder_email", "product_lines_name_key"). supabase-js puts
+ * the constraint detail into `error.details`/`error.message`; both are checked
+ * so mocks can simulate either shape.
+ */
+export function uniqueViolationOn(error: unknown, fragment: string): boolean {
+  if (!isUniqueViolation(error)) return false;
+  const pgLike = error as PgLikeError;
+  const haystack = `${pgLike.details ?? ""} ${pgLike.message ?? ""}`;
+  return haystack.includes(fragment);
 }

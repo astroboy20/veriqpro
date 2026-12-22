@@ -310,3 +310,129 @@ export interface VerifyResult {
   /** Anonymous consumers still see details plus this registration prompt. */
   registrationPrompt?: boolean;
 }
+
+/* ------------------------------------------------------------------ */
+/* API request / response DTOs (shared by /api/v1 handlers and slices) */
+/* ------------------------------------------------------------------ */
+
+/** Registration payload (Requirement 1.1 field set). */
+export interface RegisterRequest {
+  holderName: string;
+  holderEmail: string;
+  password: string;
+  companyName: string;
+  companyEmail: string;
+  address: string;
+  city: string;
+  country: string;
+  industryType: string;
+  companySize: string;
+  yearEstablished: number;
+  website?: string | null;
+  description?: string | null;
+  logoUrl?: string | null;
+}
+
+/** Registration acknowledgement: account created, awaiting OTP. */
+export interface RegisterResponse {
+  manufacturerId: ULID;
+  status: ManufacturerStatus;
+}
+
+export interface VerifyOtpRequest {
+  holderEmail: string;
+  otp: string;
+}
+
+export interface ResendOtpRequest {
+  holderEmail: string;
+}
+
+/** Resend acknowledgement with the active cooldown, for disabled resend UI. */
+export interface ResendOtpResponse {
+  resent: boolean;
+  cooldownSeconds?: number;
+}
+
+export interface LoginRequest {
+  holderEmail: string;
+  password: string;
+}
+
+/** Product line detail payload: DTO plus exact generated-code count (Req 2.5). */
+export interface ProductLineDetail extends ProductLineDto {
+  codeCount: number;
+}
+
+export interface CreateProductLineRequest {
+  name: string;
+  unitSize: string;
+  imageUrl: string;
+}
+
+/** PATCH body; `rotateKey: true` rotates the signing key server-side. */
+export interface UpdateProductLineRequest {
+  name?: string;
+  unitSize?: string;
+  imageUrl?: string;
+  counterfeitThreshold?: number;
+  recyclingEnabled?: boolean;
+  rotateKey?: boolean;
+}
+
+export interface GenerateCodeRequest {
+  productLineId: ULID;
+  batch: string;
+  manufacturedOn: ISODate;
+  expiresOn: ISODate;
+}
+
+/** Bulk generation body; server caps `quantity` at 1,000 (Req 9.3). */
+export interface GenerateBulkCodesRequest extends GenerateCodeRequest {
+  quantity: number;
+}
+
+/* Analytics read model (Requirement 6.1–6.4). */
+
+export interface AnalyticsSummaryMetrics {
+  totalCodes: number;
+  activeProductLines: number;
+  codesThisMonth: number;
+  verifiedScans: number;
+}
+
+/** One bar of the previous-6-months generation chart (Req 6.2). */
+export interface MonthlyCodeBucket {
+  /** Calendar month key, e.g. "2026-01". */
+  month: string;
+  /** Human-readable axis label, e.g. "Jan 26". */
+  label: string;
+  count: number;
+}
+
+/** Per-product-line scan breakdown with absolute count and share (Req 6.3). */
+export interface ProductLineScanBreakdown {
+  productLineId: ULID;
+  name: string;
+  scanCount: number;
+  /** Share of total verified scans, 0–100. */
+  percentage: number;
+}
+
+/** Top-10 geographic scan origin (city or country label) (Req 6.4). */
+export interface GeoScanLocation {
+  label: string;
+  scanCount: number;
+}
+
+export interface AnalyticsResponse {
+  summary: AnalyticsSummaryMetrics;
+  monthly: MonthlyCodeBucket[];
+  perProductLine: ProductLineScanBreakdown[];
+  topLocations: GeoScanLocation[];
+}
+
+/** Counterfeit-threshold configuration body (min 2, default 5; Req 6.7). */
+export interface UpdateThresholdRequest {
+  counterfeitThreshold: number;
+}
