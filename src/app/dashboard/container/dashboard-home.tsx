@@ -46,7 +46,7 @@ const DashboardHome = () => {
   return (
     <main className="px-6 py-5">
       <header className="flex justify-between items-center">
-        <ArrowLeft className="text-[#292D32]" />
+        <ArrowLeft className="text-[#292D32] cursor-pointer" onClick={() => router.push("/login")} />
         <h1 className="text-[24px] font-[600]">Dashboard</h1>
         <Menu className="text-[#292D32]" />
       </header>

@@ -118,17 +118,16 @@ const StepTwo = () => {
               <DialogHeader>
                 <DialogTitle></DialogTitle>
                 <DialogDescription></DialogDescription>
-                <div className="fle flex-col gap-5 items-center justify-center">
+                <div className="flex flex-col gap-5 items-center justify-center">
                   <Image
                     src="/images/cheers.png"
                     width={300}
                     height={300}
                     alt=""
                   />
-                  <p>
+                  <p className="text-center text-[14px] font-[400]">
                     Product has been successfully added to your product line
                   </p>
-                  {/* <Button></Button> */}
                 </div>
               </DialogHeader>
             </DialogContent>

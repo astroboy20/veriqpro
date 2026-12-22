@@ -1,0 +1,312 @@
+/**
+ * Shared DTO / domain interfaces for VeriQPro.
+ *
+ * These types are consumed by BOTH the client RTK Query API slices
+ * (`src/store/api/**`) and the server route handlers (`src/app/api/**`).
+ * Server-sensitive fields (password hashes, HMAC encryption keys, API-key
+ * hashes) live only on the domain interfaces below and MUST NOT appear on the
+ * client-safe DTOs exported alongside them. Repositories own the
+ * snake_case column <-> camelCase field mapping; nothing in this file performs
+ * I/O or references persistence directly.
+ */
+
+/* ------------------------------------------------------------------ */
+/* Shared primitives                                                   */
+/* ------------------------------------------------------------------ */
+
+export type ISODate = string;
+export type ULID = string;
+
+export type ManufacturerStatus = "PENDING" | "ACTIVE" | "SUSPENDED";
+
+/* ------------------------------------------------------------------ */
+/* Manufacturer                                                        */
+/* ------------------------------------------------------------------ */
+
+/** Domain record as persisted server-side (includes password hash). */
+export interface Manufacturer {
+  id: ULID;
+  holderName: string;
+  holderEmail: string;
+  /** bcrypt hash (cost 12). Server-only: never exposed to clients. */
+  passwordHash: string;
+  companyName: string;
+  companyEmail: string;
+  address: string;
+  city: string;
+  country: string;
+  industryType: string;
+  companySize: string;
+  yearEstablished: number;
+  website?: string | null;
+  description?: string | null;
+  logoUrl?: string | null;
+  status: ManufacturerStatus;
+  createdAt: ISODate;
+}
+
+/** Client-safe manufacturer shape (no password hash). */
+export type ManufacturerDto = Omit<Manufacturer, "passwordHash">;
+
+/* ------------------------------------------------------------------ */
+/* Product line                                                        */
+/* ------------------------------------------------------------------ */
+
+/** Domain record as persisted server-side (includes signing key material). */
+export interface ProductLine {
+  id: ULID;
+  manufacturerId: ULID;
+  name: string;
+  unitSize: string;
+  imageUrl: string;
+  /** Base64 32-byte HMAC secret. Server-only: never transmitted to clients. */
+  encryptionKey: string;
+  keyVersion: number;
+  /** Minimum 2, default 5; scans beyond this within 24 h raise an alert. */
+  counterfeitThreshold: number;
+  recyclingEnabled: boolean;
+  createdAt: ISODate;
+}
+
+/** Client-safe product line shape (no signing key material). */
+export type ProductLineDto = Omit<ProductLine, "encryptionKey">;
+
+/** Retired signing key kept so previously issued codes stay verifiable. */
+export interface ProductLineKeyHistory {
+  id: ULID;
+  productLineId: ULID;
+  keyVersion: number;
+  /** Server-only. */
+  encryptionKey: string;
+  retiredAt: ISODate;
+}
+
+/* ------------------------------------------------------------------ */
+/* QR code                                                             */
+/* ------------------------------------------------------------------ */
+
+/** Domain record as persisted server-side (includes signature material). */
+export interface Code {
+  id: ULID;
+  productLineId: ULID;
+  serial: string;
+  batch: string;
+  manufacturedOn: ISODate;
+  expiresOn: ISODate;
+  /** Canonical serialization that was signed. Server-only. */
+  payloadCanonical: string;
+  /** HMAC-SHA256 signature over the canonical payload. Server-only. */
+  signature: string;
+  keyVersion: number;
+  createdAt: ISODate;
+}
+
+/**
+ * Client-safe code shape for manufacturer dashboards: identification fields
+ * plus the QR-facing token (payload + signature) that the QR image encodes.
+ * It deliberately omits canonical/signature internals, which only the
+ * verification path needs.
+ */
+export type CodeDto = Omit<
+  Code,
+  "payloadCanonical" | "signature"
+> & {
+  /** QR payload token (base64url payload + "." + signature). */
+  token?: string;
+};
+
+/* ------------------------------------------------------------------ */
+/* Scan events                                                         */
+/* ------------------------------------------------------------------ */
+
+export interface ScanEvent {
+  id: ULID;
+  codeSerial: string;
+  /** Null when the attempted serial is unknown or the signature is invalid. */
+  codeId?: ULID | null;
+  valid: boolean;
+  consumerId?: ULID | null;
+  city?: string | null;
+  country?: string | null;
+  /** Consumer location truncated to ~2 decimal places (PII reduction). */
+  geoLatTrunc?: number | null;
+  geoLngTrunc?: number | null;
+  createdAt: ISODate;
+}
+
+/** Scan-event rows exposed to third-party API clients (same shape; listed for completeness). */
+export type ScanEventDto = ScanEvent;
+
+/* ------------------------------------------------------------------ */
+/* Consumers, rewards, gamification                                    */
+/* ------------------------------------------------------------------ */
+
+export interface Consumer {
+  id: ULID;
+  email?: string | null;
+  displayName?: string | null;
+  /** Cached total derived from the append-only points ledger. */
+  pointsTotal: number;
+  /** Timestamp of last points attainment; leaderboard tie-breaker. */
+  reachedAt: ISODate;
+  createdAt: ISODate;
+}
+
+export interface LeaderboardEntry {
+  consumerId: ULID;
+  displayName?: string | null;
+  pointsTotal: number;
+  reachedAt: ISODate;
+}
+
+export type Tier = "Bronze" | "Silver" | "Gold" | "Platinum";
+
+export interface TierProgress {
+  tier: Tier;
+  next: Tier | null;
+  pointsToNext: number | null;
+}
+
+export type PointsLedgerReason = "AUTH_SCAN" | "RECYCLING_BONUS";
+
+/** Append-only audit row behind every point award. */
+export interface PointsLedgerEntry {
+  id: ULID;
+  consumerId: ULID;
+  codeSerial?: string | null;
+  reason: PointsLedgerReason;
+  points: number;
+  createdAt: ISODate;
+}
+
+/** Consumer-facing rewards summary (profile screen + verify result payload). */
+export interface RewardsSummary {
+  balance: number;
+  tier: Tier;
+  progress: TierProgress;
+}
+
+/** Award outcome attached to verification / check-in responses. */
+export interface AwardResult {
+  pointsAwarded: number;
+  balance: number;
+  tier: Tier;
+  progress: TierProgress;
+  tierChanged: boolean;
+  duplicateWindow: boolean;
+}
+
+/* ------------------------------------------------------------------ */
+/* Alerts                                                              */
+/* ------------------------------------------------------------------ */
+
+export interface Alert {
+  id: ULID;
+  codeSerial: string;
+  productLineId: ULID;
+  scanCount: number;
+  windowStart: ISODate;
+  resolvedAt?: ISODate | null;
+  createdAt: ISODate;
+}
+
+export type AlertDto = Alert;
+
+/* ------------------------------------------------------------------ */
+/* Recycling                                                           */
+/* ------------------------------------------------------------------ */
+
+export interface RecyclingCentre {
+  id: ULID;
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+  createdAt: ISODate;
+}
+
+export type RecyclingCentreDto = RecyclingCentre;
+
+/** Check-in request body; server verifies proximity to a registered centre. */
+export interface RecyclingCheckInRequest {
+  codeSerial: string;
+  lat: number;
+  lng: number;
+}
+
+/** Check-in response carrying the award outcome. */
+export type RecyclingCheckInResponse = AwardResult;
+
+/* ------------------------------------------------------------------ */
+/* API keys                                                            */
+/* ------------------------------------------------------------------ */
+
+/** Domain record as persisted server-side (includes key hash). */
+export interface ApiKey {
+  id: ULID;
+  manufacturerId: ULID;
+  /** SHA-256 hash of the plaintext key. Server-only. */
+  keyHash: string;
+  /** First 8 characters of the plaintext, for identification in listings. */
+  prefix: string;
+  lastUsedAt?: ISODate | null;
+  revokedAt?: ISODate | null;
+  createdAt: ISODate;
+}
+
+/** Client-safe API key shape for listings (no hash material). */
+export type ApiKeyDto = Omit<ApiKey, "keyHash">;
+
+/** Issuance response: plaintext key shown exactly once. */
+export interface ApiKeyIssuance {
+  apiKey: ApiKeyDto;
+  /** Plaintext key. Displayed once at issuance; never retrievable afterwards. */
+  plaintext: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* Sessions / auth responses                                           */
+/* ------------------------------------------------------------------ */
+
+export type SessionRole = "manufacturer" | "consumer";
+
+/** Session state exposed to clients (no cookie material, no secrets). */
+export interface SessionInfo {
+  authenticated: boolean;
+  role: SessionRole;
+  manufacturer?: ManufacturerDto;
+  consumer?: Consumer;
+}
+
+/** Login / OTP-verify success payload. */
+export type AuthSuccess = SessionInfo;
+
+/* ------------------------------------------------------------------ */
+/* Verification (consumer result shape)                                */
+/* ------------------------------------------------------------------ */
+
+export interface VerifiedProduct {
+  productLineId: ULID;
+  name: string;
+  unitSize: string;
+  imageUrl: string;
+  batch: string;
+  manufacturedOn: ISODate;
+  expiresOn: ISODate;
+  recyclingEnabled: boolean;
+}
+
+/**
+ * Consumer verification result. An invalid signature or unknown serial is a
+ * RENDERED RESULT (`valid: false` + counterfeit warning copy), NOT an ApiError:
+ * the scan event is still recorded with `valid = false`.
+ */
+export interface VerifyResult {
+  valid: boolean;
+  /** Populated only when valid. */
+  product?: VerifiedProduct;
+  /** Awarded points/tier payload when a signed-in consumer scanned a valid code. */
+  award?: AwardResult;
+  /** Anonymous consumers still see details plus this registration prompt. */
+  registrationPrompt?: boolean;
+}

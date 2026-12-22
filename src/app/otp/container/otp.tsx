@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, ArrowUp } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import React from "react";
 import { InputContainer } from "../../components/input-container";
 import { Button } from "@/components/ui/button";

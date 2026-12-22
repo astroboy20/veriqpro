@@ -1,0 +1,48 @@
+{
+  "root": true,
+  "extends": ["next/core-web-vitals"],
+  "ignorePatterns": ["node_modules/", ".next/", "tsconfig.tsbuildinfo"],
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["@supabase/supabase-js"],
+            "message": "Supabase clients are server-only; import repositories from src/lib/server/repositories instead."
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/store/**/*.{ts,tsx}",
+        "src/app/**/*.{ts,tsx}",
+        "src/components/**/*.{ts,tsx}",
+        "src/hooks/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@/lib/server/**",
+                  "@/lib/server/*",
+                  "../../lib/server/**",
+                  "../../../lib/server/**",
+                  "@supabase/supabase-js",
+                  "@supabase/supabase-js/*"
+                ],
+                "message": "Server-only module: this file may run in the browser. Data access must go through /api/v1 (RTK Query slices), never a server Supabase client."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

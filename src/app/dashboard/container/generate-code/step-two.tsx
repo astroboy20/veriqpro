@@ -1,12 +1,13 @@
 import { Button } from "@/components/ui/button";
+import { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import React from "react";
 import QRCode from "react-qr-code";
 
-interface StepOneProps {
+interface StepTwoProps {
   randomString: string;
-  router: any;
+  router: AppRouterInstance;
 }
-const StepTwo = ({ randomString, router }: StepOneProps) => {
+const StepTwo = ({ randomString, router }: StepTwoProps) => {
   return (
     <>
       <div className="w-[300px] h-[300px] border-[0.5px] border-black border-dashed mx-auto flex justify-between items-center">

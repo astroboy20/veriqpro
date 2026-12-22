@@ -17,13 +17,22 @@ export default function Home() {
           </p>
         </div>
 
-        <div className="px-6">
+        <div className="px-6 flex flex-col gap-3">
           <Button
             onClick={() => router.push("/register")}
             className="w-full rounded-full h-[55px] bg-[#0A2629] text-white hover:bg-[#0A2629] text-[18px] font-[400]"
           >
             Proceed
           </Button>
+          <p className="text-center text-[14px] font-[400]">
+            Already have an account?{" "}
+            <span
+              className="underline font-[600] cursor-pointer"
+              onClick={() => router.push("/login")}
+            >
+              Sign in
+            </span>
+          </p>
         </div>
       </div>
     </main>
