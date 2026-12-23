@@ -56,11 +56,6 @@ export function csrfTokenMatches(presented: string, expected: string): boolean {
   }
 }
 
-/** Headers signalling a same-origin scripted request. */
-export const CSRF_EXEMPT_HEADERS = ["x-csrf-token", "x-requested-with"] as const;
-
-export const MUTATING_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
-
 /** Extract the request host from `Host` or `x-forwarded-host` headers. */
 export function requestHost(headers: Headers): string | null {
   const forwarded = headers.get("x-forwarded-host");

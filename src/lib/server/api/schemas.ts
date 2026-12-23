@@ -121,9 +121,15 @@ export const generateCodeRequestSchema = z
     { message: "Expiration date must be after the manufacturing date." },
   );
 
+/**
+ * Bulk bodies are validated for structure/ordering first; the route layer
+ * then enforces the documented 1,000-code cap with BULK_LIMIT_EXCEEDED (422)
+ * so over-cap requests fail before any persistence (Req 9.3). The quantity
+ * bound here is a defensive ceiling mirroring the same cap.
+ */
 export const generateBulkCodesRequestSchema = generateCodeRequestSchema.and(
   z.object({
-    quantity: z.number().int().min(1).max(1_000),
+    quantity: z.number().int().min(1).max(1_000_000),
   }),
 );
 

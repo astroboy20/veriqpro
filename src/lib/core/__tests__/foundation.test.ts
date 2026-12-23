@@ -87,7 +87,6 @@ describe("foundation: alias resolution and core modules", () => {
       "SUPABASE_URL",
       "SUPABASE_SERVICE_ROLE_KEY",
       "SUPABASE_ANON_KEY",
-      "RESEND_API_KEY",
     ] as const) {
       delete process.env[key];
     }
@@ -97,16 +96,18 @@ describe("foundation: alias resolution and core modules", () => {
     } catch (error) {
       const missingError = error as MissingEnvError;
       expect(missingError.name).toBe("MissingEnvError");
+      // Every REQUIRED server secret is named; RESEND_API_KEY is optional and
+      // therefore deliberately absent from the fail-fast list.
       for (const key of [
         "SESSION_SECRET",
         "OTP_SECRET",
         "SUPABASE_URL",
         "SUPABASE_SERVICE_ROLE_KEY",
         "SUPABASE_ANON_KEY",
-        "RESEND_API_KEY",
       ]) {
         expect(missingError.message).toContain(key);
       }
+      expect(missingError.missing).not.toContain("RESEND_API_KEY");
     }
     process.env.SESSION_SECRET = "test-session-secret";
     process.env.OTP_SECRET = "test-otp-secret";

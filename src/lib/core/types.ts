@@ -370,6 +370,18 @@ export interface CreateProductLineRequest {
   imageUrl: string;
 }
 
+/** Storage-upload response served by `POST /api/v1/uploads/product-image`. */
+export interface ProductLineImageUploadResponse {
+  /** Persistable value for `image_url` / `logo_url` columns. */
+  storagePath: string;
+  /** Bucket-internal object path. */
+  bucketPath: string;
+  /** Short-lived signed read URL served to the caller. */
+  signedUrl: string;
+  sizeBytes: number;
+  contentType: string;
+}
+
 /** PATCH body; `rotateKey: true` rotates the signing key server-side. */
 export interface UpdateProductLineRequest {
   name?: string;

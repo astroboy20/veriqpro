@@ -65,17 +65,17 @@ Implement the approved VeriQPro MVP design on top of the existing Next.js 15 / R
     - Assert tag invalidation per mutation, `verifyApi` never caches, polling intervals within 60 s/30 s bounds, and the architecture guard that components contain no direct `fetch`
     - _Requirements: 5.7, 6.8_
 
-- [ ] 5. Implement API middleware, error envelope, session/OTP/API-key auth, and rate limiting
-  - [-] 5.1 Implement `withApi` wrapper and Zod boundary validation
+- [x] 5. Implement API middleware, error envelope, session/OTP/API-key auth, and rate limiting
+  - [x] 5.1 Implement `withApi` wrapper and Zod boundary validation
     - Structured `{error:{code,message}}` responses with documented status codes; centralized Postgres error translation; Zod schemas for every request body/query at the API boundary
     - _Requirements: 8.6, 9.5_
-  - [-] 5.2 Implement session, OTP, and API-key auth (`src/lib/server/auth/`)
+  - [x] 5.2 Implement session, OTP, and API-key auth (`src/lib/server/auth/`)
     - HttpOnly+Secure+SameSite=Lax session cookie with opaque id, 24 h sliding expiry against `sessions`; OTP generation/hashed storage/expiry/resend cooldown/lockout after 5 attempts; API-key auth via SHA-256 hash lookup with prefix pre-filter, timing-safe compare, `last_used_at` recording, revoked keys rejected; bcrypt cost 12 with constant-time login failure paths; CSRF origin check + same-origin token for cookie-authenticated mutations
     - _Requirements: 1.4, 1.7, 8.3, 8.4, 9.2_
-  - [-] 5.3 Implement rate limiter (`src/lib/server/rate-limit.ts`)
+  - [x] 5.3 Implement rate limiter (`src/lib/server/rate-limit.ts`)
     - Token-bucket factory: 10 req/IP/min for auth endpoints, 500 req/min for API-key endpoints; `429` responses include `Retry-After`
     - _Requirements: 8.7, 9.6_
-  - [ ] 5.4 Implement `src/middleware.ts`
+  - [x] 5.4 Implement `src/middleware.ts`
     - Dashboard route guard redirecting unauthenticated `/dashboard/**` navigation to `/login?next=…`; security headers on every response (CSP with Next.js nonce pattern, HSTS, `X-Frame-Options: DENY`, `X-Content-Type-Options`, `Referrer-Policy`); production plain-HTTP rejection
     - _Requirements: 1.8, 8.2_
   - [ ]* 5.5 Write unit tests for auth and rate-limit modules
@@ -93,29 +93,29 @@ Implement the approved VeriQPro MVP design on top of the existing Next.js 15 / R
     - Happy-path registration, OTP expiry/lockout/resend cooldown, generic credential errors, session persistence across navigation
     - _Requirements: 1.2, 1.3, 1.4, 1.5_
 
-- [ ] 7. Implement product line management (API + screens + storage)
-  - [ ] 7.1 Implement product-line endpoints and upload route
+- [x] 7. Implement product line management (API + screens + storage)
+  - [x] 7.1 Implement product-line endpoints and upload route
     - `GET/POST /api/v1/product-lines`, `GET/PATCH/DELETE /api/v1/product-lines/:id` (updates incl. counterfeit threshold, recycling toggle, key rotation via `rotateKey`); session-or-API-key auth with per-manufacturer RBAC; authenticated storage upload route validating type/size, writing to the `product-images` bucket, setting `image_url`/`logo_url`, serving signed URLs; duplicate name → 409 `PRODUCT_LINE_DUPLICATE_NAME`; encryption-key generation/rotation with versioned history in one transaction
     - _Requirements: 2.1, 2.3, 2.4, 3.3, 6.7, 7.6, 8.1, 8.5_
-  - [ ] 7.2 Wire product-line screens
+  - [x] 7.2 Wire product-line screens
     - StepOne renders `useGetProductLinesQuery` through `QueryState` (spinner/empty/duplicate-name error banner); StepTwo creation form dispatches `createProductLine` with image upload; product detail shows name, unit size, image, and exact generated-code count
     - _Requirements: 2.1, 2.2, 2.4, 2.5_
-  - [ ]* 7.3 Write product-line unit/integration tests
+  - [x]* 7.3 Write product-line unit/integration tests
     - 422 on missing required fields, duplicate-name 409 with unchanged state, cross-account update forbidden, storage upload rejections (`UPLOAD_REJECTED`), key-rotation keeps old codes verifiable
     - _Requirements: 2.1, 2.4, 3.6, 8.1_
 
-- [ ] 8. Implement QR code generation (API + screens)
-  - [ ] 8.1 Implement `/api/v1/codes` endpoints
+- [x] 8. Implement QR code generation (API + screens)
+  - [x] 8.1 Implement `/api/v1/codes` endpoints
     - Single generation: ownership check on the product line, payload build (productId, batch, mfg/exp dates with ordering validation), serial via `generateSerial`, HMAC signature with the line's active key, persist via `insert_code_unique` with collision retry; bulk generation up to 1,000 with `BULK_LIMIT_EXCEEDED` above that; `GET /api/v1/codes?productLineId=` listing owned codes; never return key material in any response
     - _Requirements: 3.1, 3.2, 3.3, 3.5, 3.6, 3.7, 9.3, 8.1_
-  - [ ] 8.2 Wire generate-code and view-code screens
+  - [x] 8.2 Wire generate-code and view-code screens
     - StepOne selects product line + batch/date fields from cached entities; StepTwo renders the signed payload QR with `react-qr-code` plus PNG download; bulk mutation renders progress-styled pending state; view-code steps list lines with cached code counts and per-product code lists with QR preview/download; all states routed through `QueryState`
     - _Requirements: 3.1, 3.4, 3.5_
   - [ ]* 8.3 Write QR generation unit/integration tests
     - Date-ordering rejection, stored record fields (payload, timestamp, account), cross-account rejection with nothing persisted (RLS also blocking when the app filter is omitted), bulk boundary 1,000/1,001
     - _Requirements: 3.1, 3.5, 3.6, 9.3_
 
-- [ ] 9. Implement consumer verification and scan routes
+- [-] 9. Implement consumer verification and scan routes
   - [ ] 9.1 Implement `/api/v1/verify/[token]` handler with scan-event recording
     - Decode payload, resolve signing key by `codes.key_version` (active key preferred, history fallback), timing-safe HMAC verify plus serial existence check; valid → product details (name, batch, dates); invalid/unknown serial → counterfeit-warning result (not an API error); record exactly one `Scan_Event` per attempt with truncated geo and city/country labels; integrate reward engine and alert engine; anonymous consumers see details + registration prompt without blocking
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 8.8_

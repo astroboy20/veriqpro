@@ -241,12 +241,19 @@ export class ProductLineRepository {
     return rows.map(rowToKeyHistory);
   }
 
-  /** Exact count of non-deleted codes referencing the line (Req 2.5). */
-  async countCodes(productLineId: string): Promise<number> {
-    const { count, error } = await this.db
+  /** Exact count of codes referencing the line (Req 2.5). */
+  async countCodes(
+    productLineId: string,
+    manufacturerId?: string,
+  ): Promise<number> {
+    let query = this.db
       .from("codes")
       .select("id", { count: "exact", head: true })
       .eq("product_line_id", productLineId);
+    if (manufacturerId) {
+      query = query.eq("manufacturer_id", manufacturerId);
+    }
+    const { count, error } = await query;
     if (error) throw translatePostgresError(error);
     return count ?? 0;
   }

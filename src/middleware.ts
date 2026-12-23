@@ -27,7 +27,15 @@ function newNonce(): string {
   return crypto.randomUUID().replace(/-/g, "");
 }
 
-/** Security headers applied to every response leaving the app. */
+/**
+ * Security headers applied to every response leaving the app.
+ *
+ * CSP follows the Next.js documented nonce pattern: a per-request nonce
+ * header (`x-nonce`) forwarded via `NextResponse.next({ request })` plus the
+ * nonce-tagged inline bootstrap script and `strict-dynamic`, which lets the
+ * app load its hashed chunk scripts without `unsafe-inline`. Chunks must stay
+ * same-origin (`script-src https:` would allow ANY https origin).
+ */
 function applySecurityHeaders(response: NextResponse, nonce: string): NextResponse {
   const isProduction = process.env.NODE_ENV === "production";
   response.headers.set(
@@ -45,6 +53,7 @@ function applySecurityHeaders(response: NextResponse, nonce: string): NextRespon
       "img-src 'self' data: blob:",
       "font-src 'self' data:",
       `connect-src 'self'${isProduction ? "" : " ws: http://localhost:*"}`,
+      "worker-src 'self' blob:",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
@@ -102,10 +111,11 @@ export async function middleware(
 }
 
 /**
- * Matcher: app routes only (page/navigation requests). API route handlers
- * emit their own JSON envelopes (same-origin, CORS-free) and static assets
- * plus Next internals are excluded.
+ * Matcher: everything except Next internals and static assets — API route
+ * handlers therefore also receive security headers (their JSON envelopes add
+ * `cache-control: no-store` themselves), as do consumer routes such as
+ * `/verify/[token]`, `/scan`, `/leaderboard`.
  */
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };

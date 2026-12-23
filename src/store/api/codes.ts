@@ -2,8 +2,9 @@
  * codesApi — QR generation endpoints under `/api/v1/codes`.
  *
  * Tags: `Codes` plus `ProductLine(id)` — generating codes changes each line's
- * cached code count (view-code StepOne consumes those counts), so every
- * mutation invalidates both.
+ * cached code count (view-code StepOne and product-line detail consume those
+ * counts), so every mutation invalidates both, and the product-lines slice
+ * caches are invalidated cross-slice so counts/detail views refresh too.
  */
 import { createApi } from "@reduxjs/toolkit/query/react";
 
@@ -23,6 +24,19 @@ const invalidateProductLineCaches = (productLineId: ULID) => [
   { type: "ProductLines" as const },
   { type: "ProductLine" as const, id: productLineId },
 ];
+
+/** Paginated listing arguments (`GET /codes?productLineId=&page=&pageSize=`). */
+export interface ListCodesArgs {
+  productLineId: ULID;
+  page?: number;
+  pageSize?: number;
+}
+
+/** Listing envelope served by the codes route: rows plus the exact total. */
+export interface ListCodesResponse {
+  codes: CodeDto[];
+  total: number;
+}
 
 export const codesApi = createApi({
   reducerPath: "codesApi",
@@ -64,10 +78,18 @@ export const codesApi = createApi({
         await queryFulfilled;
       },
     }),
-    listCodes: builder.query<CodeDto[], ULID>({
-      query: (productLineId) =>
-        `/codes?productLineId=${encodeURIComponent(productLineId)}`,
-      providesTags: (_result, _error, productLineId) => [
+    listCodes: builder.query<ListCodesResponse, ListCodesArgs>({
+      query: ({ productLineId, page, pageSize }) => {
+        const params = new URLSearchParams({
+          productLineId: encodeURIComponent(productLineId),
+        });
+        if (page) params.set("page", String(page));
+        if (pageSize) params.set("pageSize", String(pageSize));
+        return `/codes?${params.toString()}`;
+      },
+      // The `Codes` tag makes single/bulk generation invalidate every cached
+      // listing so the view-code screens refresh without manual refetches.
+      providesTags: (_result, _error, { productLineId }) => [
         "Codes",
         productLineTag(productLineId),
       ],

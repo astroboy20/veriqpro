@@ -12,12 +12,20 @@ import type {
   CreateProductLineRequest,
   ProductLineDetail,
   ProductLineDto,
+  ProductLineImageUploadResponse,
   ULID,
   UpdateProductLineRequest,
 } from "@/lib/core/types";
 import { baseQuery } from "./base";
 
 const productLineTag = (id: ULID) => ({ type: "ProductLine" as const, id });
+
+/** Multipart image upload carried through RTK Query's FormData body support. */
+export interface UploadProductImageArg {
+  file: File;
+  /** `image` targets `product_lines.image_url`; `logo` targets `manufacturers.logo_url`. */
+  target?: "image" | "logo";
+}
 
 export const productLinesApi = createApi({
   reducerPath: "productLinesApi",
@@ -66,6 +74,29 @@ export const productLinesApi = createApi({
         productLineTag(id),
       ],
     }),
+    /**
+     * Authenticated multipart upload to `/api/v1/uploads/product-image`.
+     * Returns the persistable storage value plus a short-lived signed URL the
+     * caller can preview while composing the create/update request.
+     */
+    uploadProductImage: builder.mutation<
+      ProductLineImageUploadResponse,
+      UploadProductImageArg
+    >({
+      query: ({ file, target = "image" }) => {
+        const body = new FormData();
+        body.append("file", file);
+        body.append("target", target);
+        return {
+          url: "/uploads/product-image",
+          method: "POST",
+          body,
+          // Let the browser set the multipart boundary; force of the JSON
+          // content type would break the upload route's parsing.
+          headers: { Accept: "application/json" },
+        };
+      },
+    }),
   }),
 });
 
@@ -75,4 +106,5 @@ export const {
   useCreateProductLineMutation,
   useUpdateProductLineMutation,
   useSoftDeleteProductLineMutation,
+  useUploadProductImageMutation,
 } = productLinesApi;

@@ -10,6 +10,8 @@
  */
 
 import type { Code, CodeDto } from "@/lib/core/types";
+import { canonicalize } from "@/lib/core/qr-payload";
+import { signPayload } from "@/lib/core/crypto-sign";
 import { serialCollision, validationError } from "@/lib/core/errors";
 import { generateSerial } from "@/lib/core/tokens";import {
   type DbClient,
@@ -32,6 +34,17 @@ export interface NewCodeInput {
   payloadCanonical: string;
   signature: string;
   keyVersion: number;
+  /**
+   * Caller-supplied serial from the drafted (already signed) payload; when
+   * omitted the repository generates a fresh serial.
+   */
+  serial?: string;
+  /**
+   * Active signing key used to re-sign regenerated serials after serial
+   * collision retries. Optional so callers relying on persisted drafts can
+   * omit it when retries cannot occur.
+   */
+  signingKey?: string;
 }
 
 /** Optional regeneration hook so tests can pin serials deterministically. */
@@ -89,10 +102,15 @@ export class CodeRepository {
 
   /**
    * Insert one code through the insert_code_unique RPC, regenerating the
-   * serial on 23505 up to the attempt budget (Req 3.7 retry ≤3).
+   * serial on 23505 up to the attempt budget (Req 3.7 retry ≤3). When a
+   * retry regenerates the serial, the embedded payload is rebuilt and
+   * re-signed under the same key so the persisted canonical/signature pair
+   * and the serial stay consistent — a code's own token must always verify.
    */
   async insert(input: NewCodeInput & { serial?: string }): Promise<Code> {
     let serial = input.serial ?? this.serialFactory();
+    let payloadCanonical = input.payloadCanonical;
+    let signature = input.signature;
     let lastError: unknown;
     for (let attempt = 1; attempt <= this.maxInsertAttempts; attempt += 1) {
       const { data, error } = await this.db.rpc("insert_code_unique", {
@@ -103,8 +121,8 @@ export class CodeRepository {
         p_batch: input.batch,
         p_manufactured_on: input.manufacturedOn,
         p_expires_on: input.expiresOn,
-        p_payload_canonical: input.payloadCanonical,
-        p_signature: input.signature,
+        p_payload_canonical: payloadCanonical,
+        p_signature: signature,
         p_key_version: input.keyVersion,
       });
       if (!error) {
@@ -117,6 +135,14 @@ export class CodeRepository {
         throw translatePostgresError(error);
       }
       serial = this.serialFactory();
+      payloadCanonical = canonicalize({
+        productId: input.productLineId,
+        batch: input.batch,
+        manufacturedOn: input.manufacturedOn,
+        expiresOn: input.expiresOn,
+        serial,
+      });
+      signature = signPayload(payloadCanonical, input.signingKey ?? "");
     }
     throw serialCollision();
   }

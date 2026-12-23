@@ -23,6 +23,22 @@ export const SERVER_ENV_KEYS = [
 
 export type ServerEnvKey = (typeof SERVER_ENV_KEYS)[number];
 
+/**
+ * Keys that MUST be present (fail-fast server secrets; Requirement 8.1).
+ * `RESEND_API_KEY` is deliberately absent: OTP delivery degrades to a
+ * delivery-pending marker instead of crashing dev/test runs that have not
+ * configured a mailer key. Production deployment checklists should still set
+ * it (see .env.example); the mailer boundary surfaces a loud warning when it
+ * is missing in production.
+ */
+export const REQUIRED_SERVER_ENV_KEYS: readonly ServerEnvKey[] = [
+  "SESSION_SECRET",
+  "OTP_SECRET",
+  "SUPABASE_URL",
+  "SUPABASE_SERVICE_ROLE_KEY",
+  "SUPABASE_ANON_KEY",
+];
+
 /** Validated server environment surface. */
 export interface ServerEnv {
   SESSION_SECRET: string;
@@ -51,13 +67,15 @@ let cached: ServerEnv | undefined;
 
 /**
  * Validate and return the server environment. Throws a descriptive error
- * listing ALL missing variable names at once. The result is cached per
- * process; the cache is skipped when every variable is absent so that
- * partially-configured environments still fail with the full list.
+ * listing ALL missing REQUIRED variable names at once (fail-fast on server
+ * secrets). The result is cached per process; the cache is skipped when every
+ * required variable is absent so that partially-configured environments still
+ * fail with the full list. `RESEND_API_KEY` falls back to an empty string so
+ * its absence never crashes dev/test runs (Task 6 wires real delivery).
  */
 export function getServerEnv(): ServerEnv {
   const values = readValues();
-  const missing = SERVER_ENV_KEYS.filter((key) => !values[key]);
+  const missing = REQUIRED_SERVER_ENV_KEYS.filter((key) => !values[key]);
   if (missing.length > 0) {
     if (cached) return cached;
     throw new MissingEnvError(missing);
@@ -68,7 +86,7 @@ export function getServerEnv(): ServerEnv {
     SUPABASE_URL: values.SUPABASE_URL!,
     SUPABASE_SERVICE_ROLE_KEY: values.SUPABASE_SERVICE_ROLE_KEY!,
     SUPABASE_ANON_KEY: values.SUPABASE_ANON_KEY!,
-    RESEND_API_KEY: values.RESEND_API_KEY!,
+    RESEND_API_KEY: values.RESEND_API_KEY ?? "",
   };
   return cached;
 }
@@ -90,11 +108,4 @@ function readValues(): Record<ServerEnvKey, string | undefined> {
     SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
   };
-}
-
-function requirePresent(value: string | undefined, key: ServerEnvKey): string {
-  if (!value) {
-    throw new MissingEnvError([key]);
-  }
-  return value;
 }

@@ -43,8 +43,6 @@ export function parseBearerApiKey(
   return token;
 }
 
-/** Owner lookup helper for endpoints that echo manufacturer identity. */
-
 /**
  * Authenticate a request by API key. Throws `unauthenticated()` on missing,
  * malformed, unknown, or revoked credentials with identical generic copy.

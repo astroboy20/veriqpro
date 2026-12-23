@@ -35,7 +35,7 @@ import {
   parseBearerApiKey,
   sha256Hex,
 } from "@/lib/server/auth/api-key";
-import { enforceCsrf } from "@/lib/server/auth/csrf";
+import { enforceCsrf, deriveCsrfToken } from "@/lib/server/auth/csrf";
 import {
   checkPasswordCredentials,
   hashPassword,
@@ -225,6 +225,12 @@ function makeRepos(options: { sessions?: SessionRow[]; otps?: OtpRow[] } = {}) {
     async findByHash(keyHash: string) {
       const record = [...apiKeys.records.values()].find(
         (row) => row.keyHash === keyHash,
+      );
+      return record ? { ...record } : null;
+    },
+    async findByHashAndPrefix(keyHash: string, prefix: string) {
+      const record = [...apiKeys.records.values()].find(
+        (row) => row.keyHash === keyHash && row.prefix.startsWith(prefix),
       );
       return record ? { ...record } : null;
     },
@@ -587,12 +593,37 @@ describe("csrf", () => {
         }),
       ),
     ).toEqual({ sessionCookiePresent: true });
+    // The session-bound token is the session id's HMAC under SESSION_SECRET.
+    const token = deriveCsrfToken("A".repeat(43));
     expect(
       enforceCsrf(
         "PATCH",
-        csrfHeaders({ cookie, "x-csrf-token": "issued-with-session" }),
+        csrfHeaders({
+          cookie,
+          origin: "https://evil.example",
+          "x-csrf-token": token,
+        }),
+        token,
       ),
     ).toEqual({ sessionCookiePresent: true });
+  });
+
+  it("rejects incorrect session-bound CSRF tokens", () => {
+    const token = deriveCsrfToken("A".repeat(43));
+    expect(() =>
+      enforceCsrf(
+        "POST",
+        csrfHeaders({ cookie, "x-csrf-token": "not-the-issued-token" }),
+        token,
+      ),
+    ).toThrowError(expect.objectContaining({ code: "CSRF_REJECTED" }) as Error);
+    expect(() =>
+      enforceCsrf(
+        "POST",
+        csrfHeaders({ cookie, "x-csrf-token": token }),
+        deriveCsrfToken("B".repeat(43)),
+      ),
+    ).toThrowError(expect.objectContaining({ code: "CSRF_REJECTED" }) as Error);
   });
 
   it("exempts bearer-authenticated mutations and safe methods", () => {
@@ -623,8 +654,8 @@ describe("password-check", () => {
 
   it("hashes with bcrypt cost 12", async () => {
     const hash = await hashPassword("Str0ng!Pass");
-    expect(hash).toMatch(/^\$2[aby]\$12\$/.test(hash) ? /^\$2[aby]\$12\$/ : /^\$2[aby]\$/);
-    expect(hash.startsWith("$2")).toBe(true);
+    // bcrypt modular crypt format: $2[a/b/y]$<cost>$<salt+digest>.
+    expect(hash).toMatch(/^\$2[aby]\$12\$[./A-Za-z0-9]{53}$/);
   });
 
   it("accepts matching credentials", async () => {

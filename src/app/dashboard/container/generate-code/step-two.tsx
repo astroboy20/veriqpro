@@ -1,45 +1,141 @@
-import { Button } from "@/components/ui/button";
-import { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import React from "react";
+"use client";
+
+import React, { useRef } from "react";
 import QRCode from "react-qr-code";
+import { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
+
+import { Button } from "@/components/ui/button";
+import type { CodeDto } from "@/lib/core/types";
+
+/** Format an ISO date string to e.g. "10 Jan 2026". */
+function formatDate(iso: string): string {
+  try {
+    return new Date(iso).toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  } catch {
+    return iso;
+  }
+}
+
+/** Download the QR SVG rendered as a PNG via an offscreen canvas. */
+async function downloadQrPng(container: HTMLDivElement, filename: string) {
+  const svgElement = container.querySelector<SVGSVGElement>("svg");
+  if (!svgElement) return;
+
+  const svgData = new XMLSerializer().serializeToString(svgElement);
+  const svgBlob = new Blob([svgData], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(svgBlob);
+
+  const img = new Image();
+  img.src = url;
+  await new Promise<void>((resolve) => {
+    img.onload = () => resolve();
+  });
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    URL.revokeObjectURL(url);
+    return;
+  }
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.drawImage(img, 0, 0, 256, 256);
+  URL.revokeObjectURL(url);
+
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }, "image/png");
+}
 
 interface StepTwoProps {
-  randomString: string;
+  code: CodeDto;
   router: AppRouterInstance;
 }
-const StepTwo = ({ randomString, router }: StepTwoProps) => {
+
+const StepTwo = ({ code, router }: StepTwoProps) => {
+  const qrContainerRef = useRef<HTMLDivElement>(null);
+
+  const qrValue = code.token ?? code.serial;
+  const displaySerial =
+    code.serial.length > 12 ? `${code.serial.slice(0, 12)}…` : code.serial;
+  const filename = `vqp-${code.serial.slice(0, 8)}.png`;
+
+  const handleDownload = () => {
+    if (qrContainerRef.current) {
+      downloadQrPng(qrContainerRef.current, filename);
+    }
+  };
+
   return (
-    <>
-      <div className="w-[300px] h-[300px] border-[0.5px] border-black border-dashed mx-auto flex justify-between items-center">
-        {randomString && (
-          <div className="flex justify-center items-center w-full">
-            <QRCode
-              size={256}
-              style={{ height: "auto", maxWidth: "100%", width: "100%" }}
-              value={randomString}
-              viewBox={`0 0 256 256`}
-            />
-          </div>
-        )}
-      </div>
-
-      <p className="text-center text-[20px] font-[400]">{randomString}</p>
-      <div className="m-10">
-        <Button
-          className="h-[55px] w-full py-2 px-6 border border-[#0A2629] rounded-full text-[14px] font-[400]"
-          onClick={() => router.push("/dashboard/view-code")}
+    <div className="flex flex-col gap-6">
+      {/* QR card */}
+      <div className="flex flex-col items-center gap-4 rounded-2xl border border-border bg-white/70 p-6 shadow-md backdrop-blur dark:bg-slate-900/70">
+        <div
+          ref={qrContainerRef}
+          className="rounded-xl border border-dashed border-border bg-white p-4"
         >
-          View generated code
-        </Button>
+          <QRCode
+            size={200}
+            style={{ height: "auto", maxWidth: "100%", width: "100%" }}
+            value={qrValue}
+            viewBox="0 0 256 256"
+          />
+        </div>
+
+        {/* Metadata */}
+        <div className="w-full divide-y divide-border rounded-xl border border-border bg-background">
+          <div className="flex justify-between px-4 py-2.5 text-sm">
+            <span className="font-medium text-muted-foreground">Serial</span>
+            <span className="font-mono">{displaySerial}</span>
+          </div>
+          <div className="flex justify-between px-4 py-2.5 text-sm">
+            <span className="font-medium text-muted-foreground">Batch</span>
+            <span>{code.batch}</span>
+          </div>
+          <div className="flex justify-between px-4 py-2.5 text-sm">
+            <span className="font-medium text-muted-foreground">Manufactured</span>
+            <span>{formatDate(code.manufacturedOn)}</span>
+          </div>
+          <div className="flex justify-between px-4 py-2.5 text-sm">
+            <span className="font-medium text-muted-foreground">Expires</span>
+            <span>{formatDate(code.expiresOn)}</span>
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="flex w-full flex-col gap-3">
+          <Button className="rounded-full" onClick={handleDownload}>
+            Download PNG
+          </Button>
+          <Button
+            variant="outline"
+            className="rounded-full"
+            onClick={() => router.push("/dashboard/view-code")}
+          >
+            View generated codes
+          </Button>
+        </div>
       </div>
 
-      <div className="flex flex-col gap-1 fixed left-1/2 bottom-10 transform -translate-x-1/2 rounded-[4px] w-[88%] m-auto p-3 border border-[#00000033] text-[13px] bg-white shadow-[2px_2px_4px_rgba(0,0,0,0.06)]">
-        <p className="font-[600]">Powered by veriqpro</p>
-        <p className="font-[400]">
+      {/* Footer */}
+      <div className="rounded-xl border border-border bg-white p-3 shadow-sm dark:bg-slate-900">
+        <p className="text-sm font-semibold">Powered by veriqpro</p>
+        <p className="text-sm font-normal text-muted-foreground">
           Generating secure and unique product codes for your brand.
         </p>
       </div>
-    </>
+    </div>
   );
 };
 

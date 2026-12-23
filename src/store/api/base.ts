@@ -29,6 +29,15 @@ export interface ApiClientError {
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: "/api/v1",
   credentials: "include",
+  prepareHeaders: (headers, api) => {
+    // Cookie-authenticated mutations must pass the same-origin scripted-request
+    // convention so the server CSRF guard (session-bound token OR
+    // `X-Requested-With`) admits them; Bearer/API-key calls are exempt.
+    if (api.type === "mutation") {
+      headers.set("x-requested-with", "XMLHttpRequest");
+    }
+    return headers;
+  },
 });
 
 /** Documented taxonomy codes, validated against the shared `errors.ts` map. */
