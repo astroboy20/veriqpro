@@ -116,10 +116,10 @@ Implement the approved VeriQPro MVP design on top of the existing Next.js 15 / R
     - _Requirements: 3.1, 3.5, 3.6, 9.3_
 
 - [-] 9. Implement consumer verification and scan routes
-  - [ ] 9.1 Implement `/api/v1/verify/[token]` handler with scan-event recording
+  - [x] 9.1 Implement `/api/v1/verify/[token]` handler with scan-event recording
     - Decode payload, resolve signing key by `codes.key_version` (active key preferred, history fallback), timing-safe HMAC verify plus serial existence check; valid → product details (name, batch, dates); invalid/unknown serial → counterfeit-warning result (not an API error); record exactly one `Scan_Event` per attempt with truncated geo and city/country labels; integrate reward engine and alert engine; anonymous consumers see details + registration prompt without blocking
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 8.8_
-  - [ ] 9.2 Implement `/verify/[token]` and `/scan` pages
+  - [-] 9.2 Implement `/verify/[token]` and `/scan` pages
     - Server-rendered public verify page with a client island dispatching `verifyApi.verifyToken` (spinner while pending, error card on rejection, counterfeit-warning styling on invalid results); camera scan page using `getUserMedia` + `BarcodeDetector` with manual URL entry fallback; mobile-first 375 px layout, ≥14 px text, recycle CTA when the line has recycling enabled
     - _Requirements: 4.1, 4.2, 4.3, 4.6, 10.1, 10.3, 10.4, 10.5, 10.6, 7.1_
   - [ ]* 9.3 Write verify/scan unit/integration tests

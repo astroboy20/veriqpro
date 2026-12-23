@@ -27,24 +27,15 @@ import { createSupabaseServerClient } from "@/lib/server/supabase/server";
 import { readSessionCookie } from "@/lib/server/auth/session";
 import { runRewardEngine } from "@/lib/server/reward-engine";
 import { runAlertEngine } from "@/lib/server/alert-engine";
-import { createRepositories as _createRepositories } from "@/lib/server/repositories";
 
 /** Path params schema: the token segment. */
 const paramsSchema = z.object({ token: z.string().min(1) });
 
-/** Optional query params: consumer lat/lng for recycling eligibility. */
+/** Optional query params: consumer lat/lng for geo truncation. */
 const querySchema = z.object({
   lat: z.coerce.number().min(-90).max(90).optional(),
   lng: z.coerce.number().min(-180).max(180).optional(),
 });
-
-/** Counterfeit-warning result shape (valid = false). */
-function counterfeigWarningResult(
-  reason: "INVALID_PAYLOAD" | "UNKNOWN_SERIAL" | "INVALID_SIGNATURE",
-): VerifyResult {
-  return { valid: false, registrationPrompt: true } as VerifyResult & { reason: string };
-  // Note: reason is added separately below to keep type compatibility.
-}
 
 export const GET = withApi(async (request: Request, context) => {
   const { token: rawToken } = await parseParams(context, paramsSchema);
@@ -64,13 +55,13 @@ export const GET = withApi(async (request: Request, context) => {
       lng,
       request,
     });
-    return invalidResult("INVALID_PAYLOAD");
+    return invalidResult("COUNTERFEIT_WARNING");
   }
 
   const { payload, sig } = decoded;
   const { serial } = payload;
 
-  // Resolve the anonymous consumer session (optional).
+  // Resolve the anonymous consumer session (optional — never blocks).
   const cookieHeader = request.headers.get("cookie");
   const consumerId = await resolveConsumerId(cookieHeader);
 
@@ -81,56 +72,104 @@ export const GET = withApi(async (request: Request, context) => {
   // Look up the code by serial (global lookup — not manufacturer-scoped).
   const code = await repositories.codes.findBySerial(serial);
   if (!code) {
-    await recordScanEvent({ serial, codeId: null, valid: false, consumerId, lat, lng, request });
+    await recordScanEvent({
+      serial,
+      codeId: null,
+      valid: false,
+      consumerId,
+      lat,
+      lng,
+      request,
+    });
     return invalidResult("UNKNOWN_SERIAL");
   }
 
   // Resolve signing key: active key preferred, history fallback (Req 8.1).
-  const productLine = await resolveProductLine(repositories, code.productLineId);
+  const productLine = await resolveProductLine(db, code.productLineId);
   if (!productLine) {
     // Product line deleted or unavailable — treat as counterfeit.
-    await recordScanEvent({ serial, codeId: code.id, valid: false, consumerId, lat, lng, request });
+    await recordScanEvent({
+      serial,
+      codeId: code.id,
+      valid: false,
+      consumerId,
+      lat,
+      lng,
+      request,
+    });
     return invalidResult("UNKNOWN_SERIAL");
   }
 
-  const signingKey = await resolveSigningKey(
-    repositories,
-    productLine,
-    code.keyVersion,
-  );
+  const signingKey = await resolveSigningKey(db, productLine, code.keyVersion);
   if (!signingKey) {
-    await recordScanEvent({ serial, codeId: code.id, valid: false, consumerId, lat, lng, request });
+    await recordScanEvent({
+      serial,
+      codeId: code.id,
+      valid: false,
+      consumerId,
+      lat,
+      lng,
+      request,
+    });
     return invalidResult("INVALID_SIGNATURE");
   }
 
-  // Timing-safe HMAC verification (Req 4.2, 8.1).
+  // Timing-safe HMAC verification (Req 4.1, 4.2).
   const canonical = canonicalize(payload);
   const signatureValid = verifySignature(canonical, sig, signingKey);
 
   if (!signatureValid) {
-    await recordScanEvent({ serial, codeId: code.id, valid: false, consumerId, lat, lng, request });
+    await recordScanEvent({
+      serial,
+      codeId: code.id,
+      valid: false,
+      consumerId,
+      lat,
+      lng,
+      request,
+    });
     return invalidResult("INVALID_SIGNATURE");
   }
 
-  // Record valid scan event.
-  await recordScanEvent({ serial, codeId: code.id, valid: true, consumerId, lat, lng, request });
-
-  // Run alert engine (threshold check for this serial in trailing 24h).
-  await runAlertEngine({
-    codeSerial: serial,
-    productLineId: code.productLineId,
-    counterfeitThreshold: productLine.counterfeitThreshold,
-    repositories,
-  });
-
-  // Run reward engine (award points when consumer session present).
-  const rewardResult = await runRewardEngine({
-    consumerId: consumerId ?? null,
-    codeSerial: serial,
+  // Record valid scan event (Req 4.4).
+  await recordScanEvent({
+    serial,
+    codeId: code.id,
     valid: true,
-    recyclingEligible: false, // recycling eligibility evaluated by the recycling check-in endpoint
-    repositories,
+    consumerId,
+    lat,
+    lng,
+    request,
   });
+
+  // Run alert engine (threshold check for this serial in trailing 24 h).
+  // Errors must not surface to the consumer — catch and continue (non-fatal).
+  try {
+    await runAlertEngine({
+      codeSerial: serial,
+      productLineId: code.productLineId,
+      counterfeitThreshold: productLine.counterfeitThreshold,
+      repositories,
+    });
+  } catch (err) {
+    console.error("[verify] Alert engine failed for serial:", serial, err);
+  }
+
+  // Run reward engine (award points when consumer session is present).
+  // Errors must not block the verification result.
+  let rewardResult;
+  try {
+    rewardResult = await runRewardEngine({
+      consumerId: consumerId ?? null,
+      codeSerial: serial,
+      valid: true,
+      recyclingEligible: false, // recycling eligibility evaluated by the recycling check-in endpoint
+      repositories,
+    });
+  } catch (err) {
+    console.error("[verify] Reward engine failed for serial:", serial, err);
+    rewardResult = null;
+  }
 
   // Build the client-safe product response (no key material).
   const result: VerifyResult = {
@@ -145,11 +184,12 @@ export const GET = withApi(async (request: Request, context) => {
       expiresOn: code.expiresOn,
       recyclingEnabled: productLine.recyclingEnabled,
     },
+    // Anonymous consumers see the prompt; authenticated consumers do not (Req 4.6).
     registrationPrompt: !consumerId,
   };
 
-  // Attach award data only when points were resolved.
-  if (consumerId) {
+  // Attach award data only when points were resolved for an authenticated consumer (Req 4.5).
+  if (consumerId && rewardResult) {
     result.award = {
       pointsAwarded: rewardResult.pointsAwarded,
       balance: rewardResult.totalPoints,
@@ -167,9 +207,9 @@ export const GET = withApi(async (request: Request, context) => {
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
-/** Build the invalid/counterfeit warning result (200, not an error). */
+/** Build the invalid/counterfeit warning result (HTTP 200, not an ApiError, Req 4.3). */
 function invalidResult(
-  reason: "INVALID_PAYLOAD" | "UNKNOWN_SERIAL" | "INVALID_SIGNATURE",
+  reason: "COUNTERFEIT_WARNING" | "UNKNOWN_SERIAL" | "INVALID_SIGNATURE",
 ): VerifyResult & { reason: string } {
   return { valid: false, reason, registrationPrompt: true } as VerifyResult & { reason: string };
 }
@@ -192,15 +232,18 @@ async function recordScanEvent(input: RecordScanEventInput): Promise<void> {
   let geoLatTrunc: number | null = null;
   let geoLngTrunc: number | null = null;
 
-  if (input.lat !== undefined && input.lng !== undefined &&
-      Number.isFinite(input.lat) && Number.isFinite(input.lng)) {
+  if (
+    input.lat !== undefined &&
+    input.lng !== undefined &&
+    Number.isFinite(input.lat) &&
+    Number.isFinite(input.lng)
+  ) {
     const truncated = truncateGeo({ lat: input.lat, lng: input.lng });
     geoLatTrunc = truncated.lat;
     geoLngTrunc = truncated.lng;
   }
 
-  // For MVP: city/country resolution is a best-effort placeholder.
-  // In production these would be resolved via a geo IP service.
+  // Best-effort city/country resolution from request headers (Req 8.8).
   const { city, country } = extractGeoLabels(input.request);
 
   try {
@@ -214,16 +257,16 @@ async function recordScanEvent(input: RecordScanEventInput): Promise<void> {
       geoLatTrunc,
       geoLngTrunc,
     });
-  } catch {
+  } catch (err) {
     // Scan-event recording failures must not surface to the consumer —
     // the verification result is still returned (non-fatal).
-    console.error("[verify] Failed to record scan event for serial:", input.serial);
+    console.error("[verify] Failed to record scan event for serial:", input.serial, err);
   }
 }
 
 /**
  * Extract best-effort city/country labels from request headers.
- * Uses Cloudflare/Vercel geo headers when available, falls back to "Unknown".
+ * Uses Cloudflare/Vercel geo headers when available, falls back to null.
  */
 function extractGeoLabels(request: Request): { city: string | null; country: string | null } {
   const city =
@@ -239,7 +282,7 @@ function extractGeoLabels(request: Request): { city: string | null; country: str
 
 /**
  * Resolve the anonymous consumer id from the session cookie, if present.
- * Returns null for unauthenticated/anonymous requests (not an error).
+ * Returns null for unauthenticated/anonymous requests (not an error, Req 4.6).
  */
 async function resolveConsumerId(
   cookieHeader: string | null | undefined,
@@ -251,7 +294,6 @@ async function resolveConsumerId(
 
     const db = createSupabaseServerClient({});
     const repositories = createRepositories(db);
-    // Look up the session to find the consumer id.
     const session = await repositories.manufacturers.findSession(sessionId);
     if (!session || !session.consumerId) return null;
 
@@ -266,15 +308,23 @@ async function resolveConsumerId(
 }
 
 /**
- * Load the product line for a code (no ownership filter — verify is public).
+ * Load the product line for a code without manufacturer ownership filter
+ * (verify is a public endpoint — no manufacturer auth required).
  */
 async function resolveProductLine(
-  repositories: ReturnType<typeof createRepositories>,
+  db: ReturnType<typeof createSupabaseServerClient>,
   productLineId: string,
-) {
+): Promise<{
+  id: string;
+  name: string;
+  unitSize: string;
+  imageUrl: string;
+  encryptionKey: string;
+  keyVersion: number;
+  counterfeitThreshold: number;
+  recyclingEnabled: boolean;
+} | null> {
   try {
-    // Use a direct DB query without manufacturer ownership filter.
-    const db = createSupabaseServerClient({});
     const { data, error } = await db
       .from("product_lines")
       .select()
@@ -300,12 +350,12 @@ async function resolveProductLine(
 
 /**
  * Resolve the signing key for a code's key_version:
- * - Use the product line's active key when versions match.
- * - Otherwise look up `product_line_key_history` for the versioned key.
+ * - Use the product line's active key when versions match (most common path).
+ * - Otherwise look up `product_line_key_history` for the versioned key (Req 8.1).
  * Returns null when the key cannot be resolved.
  */
 async function resolveSigningKey(
-  repositories: ReturnType<typeof createRepositories>,
+  db: ReturnType<typeof createSupabaseServerClient>,
   productLine: { id: string; encryptionKey: string; keyVersion: number },
   codeKeyVersion: number,
 ): Promise<string | null> {
@@ -314,11 +364,17 @@ async function resolveSigningKey(
     return productLine.encryptionKey;
   }
 
-  // Fall back to the key history (Req 8.1 — rotation keeps old codes verifiable).
+  // Fall back to the key history (rotation keeps old codes verifiable, Req 8.1).
   try {
-    const history = await repositories.productLines.listKeyHistory(productLine.id);
-    const historicEntry = history.find((h) => h.keyVersion === codeKeyVersion);
-    return historicEntry?.encryptionKey ?? null;
+    const { data, error } = await db
+      .from("product_line_key_history")
+      .select("encryption_key, key_version")
+      .eq("product_line_id", productLine.id)
+      .eq("key_version", codeKeyVersion)
+      .maybeSingle();
+    if (error || !data) return null;
+    const row = data as Record<string, unknown>;
+    return String(row.encryption_key);
   } catch {
     return null;
   }
