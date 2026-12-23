@@ -73,7 +73,7 @@ function CounterfeitWarningCard() {
 /* Valid product card                                                  */
 /* ------------------------------------------------------------------ */
 
-function ValidProductCard({ result }: { result: VerifyResult }) {
+function ValidProductCard({ result, token }: { result: VerifyResult; token: string }) {
   const { product, award, registrationPrompt } = result;
 
   if (!product) return null;
@@ -178,7 +178,7 @@ function ValidProductCard({ result }: { result: VerifyResult }) {
       {/* Recycle CTA — Req 7.1 */}
       {product.recyclingEnabled && (
         <Link
-          href="/recycle"
+          href={`/recycle?token=${encodeURIComponent(token ?? "")}`}
           className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-green-500/20 border border-emerald-400/40 px-4 py-4 text-base font-semibold text-emerald-700 shadow-md transition-colors hover:from-emerald-500/30 hover:to-green-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-300"
         >
           <span aria-hidden="true">♻️</span>
@@ -223,7 +223,7 @@ export function VerifyResultIsland({ token }: { token: string }) {
     >
       {(result: VerifyResult) =>
         result.valid ? (
-          <ValidProductCard result={result} />
+          <ValidProductCard result={result} token={token} />
         ) : (
           <CounterfeitWarningCard />
         )
