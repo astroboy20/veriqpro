@@ -13,6 +13,7 @@ import { analyticsApi } from "./api/analytics";
 import { apiKeysApi } from "./api/api-keys";
 import { authApi } from "./api/auth";
 import { codesApi } from "./api/codes";
+import { consumerAuthApi } from "./api/consumer-auth";
 import { productLinesApi } from "./api/product-lines";
 import { rewardsApi } from "./api/rewards";
 import { verifyApi } from "./api/verify";
@@ -30,6 +31,7 @@ export const makeStore = () =>
       [rewardsApi.reducerPath]: rewardsApi.reducer,
       [analyticsApi.reducerPath]: analyticsApi.reducer,
       [apiKeysApi.reducerPath]: apiKeysApi.reducer,
+      [consumerAuthApi.reducerPath]: consumerAuthApi.reducer,
       session: sessionReducer,
     },
     middleware: (getDefaultMiddleware) =>
@@ -41,6 +43,7 @@ export const makeStore = () =>
         rewardsApi.middleware,
         analyticsApi.middleware,
         apiKeysApi.middleware,
+        consumerAuthApi.middleware,
       ),
   });
 

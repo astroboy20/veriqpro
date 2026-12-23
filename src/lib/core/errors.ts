@@ -18,6 +18,7 @@ export type ApiErrorCode =
   | "CSRF_REJECTED"
   | "NOT_FOUND"
   | "PRODUCT_LINE_DUPLICATE_NAME"
+  | "CONSUMER_EMAIL_CONFLICT"
   | "SERIAL_COLLISION"
   | "OTP_INVALID"
   | "OTP_LOCKED_OUT"
@@ -36,6 +37,7 @@ export const ERROR_STATUS: Readonly<Record<ApiErrorCode, number>> = {
   CSRF_REJECTED: 403, // cross-origin cookie-authenticated mutation
   NOT_FOUND: 404,
   PRODUCT_LINE_DUPLICATE_NAME: 409, // Postgres 23505 on product_lines (manufacturer_id, name)
+  CONSUMER_EMAIL_CONFLICT: 409, // duplicate email on consumer registration
   SERIAL_COLLISION: 500, // serial regeneration retries exhausted
   OTP_INVALID: 400, // expired or incorrect OTP
   OTP_LOCKED_OUT: 429, // attempts exhausted after 5 failures
@@ -178,4 +180,10 @@ export function internalError(
   message = "Something went wrong on our side. Please try again.",
 ): ApiError {
   return new ApiError("INTERNAL_ERROR", message);
+}
+
+export function consumerEmailConflict(
+  message = "An account with this email already exists.",
+): ApiError {
+  return new ApiError("CONSUMER_EMAIL_CONFLICT", message);
 }

@@ -119,26 +119,26 @@ Implement the approved VeriQPro MVP design on top of the existing Next.js 15 / R
   - [x] 9.1 Implement `/api/v1/verify/[token]` handler with scan-event recording
     - Decode payload, resolve signing key by `codes.key_version` (active key preferred, history fallback), timing-safe HMAC verify plus serial existence check; valid → product details (name, batch, dates); invalid/unknown serial → counterfeit-warning result (not an API error); record exactly one `Scan_Event` per attempt with truncated geo and city/country labels; integrate reward engine and alert engine; anonymous consumers see details + registration prompt without blocking
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 8.8_
-  - [-] 9.2 Implement `/verify/[token]` and `/scan` pages
+  - [x] 9.2 Implement `/verify/[token]` and `/scan` pages
     - Server-rendered public verify page with a client island dispatching `verifyApi.verifyToken` (spinner while pending, error card on rejection, counterfeit-warning styling on invalid results); camera scan page using `getUserMedia` + `BarcodeDetector` with manual URL entry fallback; mobile-first 375 px layout, ≥14 px text, recycle CTA when the line has recycling enabled
     - _Requirements: 4.1, 4.2, 4.3, 4.6, 10.1, 10.3, 10.4, 10.5, 10.6, 7.1_
   - [ ]* 9.3 Write verify/scan unit/integration tests
     - Valid-signature detail response, invalid/unknown serial → counterfeit warning + recorded invalid scan event, anonymous prompt, verification within the 3-second budget, camera fallback rendering
     - _Requirements: 4.2, 4.3, 4.4, 4.6, 4.7_
 
-- [ ] 10. Implement rewards, gamification, and consumer screens
-  - [ ] 10.1 Implement reward engine and rewards endpoints
+- [x] 10. Implement rewards, gamification, and consumer screens
+  - [x] 10.1 Implement reward engine and rewards endpoints
     - `src/lib/server/reward-engine.ts`: duplicate-window check (consumer + serial + `AUTH_SCAN` within trailing 24 h via the indexed ledger), transactional ledger append + cached-total refresh, tier-change detection, recycling-bonus append when eligible; `GET /api/v1/rewards/me` (consumer session: balance, tier, progress), `GET /api/v1/rewards/leaderboard` (top 20, points desc, ties by earlier `reached_at`, server cache ≤60 s)
     - _Requirements: 4.5, 5.1, 5.2, 5.3, 5.4, 5.5, 5.7_
-  - [ ] 10.2 Implement `/profile` and `/leaderboard` screens
+  - [x] 10.2 Implement `/profile` and `/leaderboard` screens
     - Profile shows total points, current tier, progress to next tier, congratulatory notification on tier change; leaderboard polls ≤60 s through `QueryState`; consumer registration prompt flow from verify results creates consumer sessions
     - _Requirements: 4.6, 5.2, 5.4, 5.6, 5.7_
   - [ ]* 10.3 Write reward unit/integration tests
     - Duplicate-window prevention for same serial/consumer, ledger totals match cached balance after each award, tier-crossing notification render at 500 points
     - _Requirements: 5.1, 5.3, 5.6_
 
-- [ ] 11. Implement recycling module
-  - [ ] 11.1 Implement recycling centres, check-in endpoint, and `/recycle` screen
+- [-] 11. Implement recycling module
+  - [-] 11.1 Implement recycling centres, check-in endpoint, and `/recycle` screen
     - Recycling-centre CRUD (name, address, lat/lng) via repositories; `POST /api/v1/recycling/check-in` with geo attestation: haversine check within 500 m of a registered centre, award bonus ledger row (`RECYCLING_BONUS`, default 20) only inside radius, standard points otherwise; per-product-line recycling toggle isolation; `/recycle` screen dispatches `rewardsApi.recyclingCheckIn` with pending spinner and result feedback
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6_
   - [ ]* 11.2 Write recycling unit/integration tests

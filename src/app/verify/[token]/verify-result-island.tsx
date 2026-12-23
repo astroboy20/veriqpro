@@ -194,7 +194,7 @@ function ValidProductCard({ result }: { result: VerifyResult }) {
             Create a free account to earn points and track your tier.
           </p>
           <Link
-            href="/register"
+            href="/consumer-register"
             className="inline-block rounded-full bg-gradient-to-br from-primary to-primary/80 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:from-primary/90 hover:to-primary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Sign up free

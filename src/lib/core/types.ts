@@ -227,15 +227,21 @@ export interface RecyclingCentre {
 
 export type RecyclingCentreDto = RecyclingCentre;
 
-/** Check-in request body; server verifies proximity to a registered centre. */
+/** Check-in request body; server decodes the QR token and verifies proximity. */
 export interface RecyclingCheckInRequest {
-  codeSerial: string;
+  /** QR code token (base64url payload + "." + signature). */
+  token: string;
   lat: number;
   lng: number;
 }
 
-/** Check-in response carrying the award outcome. */
-export type RecyclingCheckInResponse = AwardResult;
+/** Check-in response carrying the award outcome plus recycling-specific fields. */
+export interface RecyclingCheckInResponse extends AwardResult {
+  /** True when the consumer was within 500 m of a registered centre. */
+  recyclingBonus: boolean;
+  /** Distance to nearest centre in km, or null when no centres are registered. */
+  nearestCentreKm: number | null;
+}
 
 /* ------------------------------------------------------------------ */
 /* API keys                                                            */

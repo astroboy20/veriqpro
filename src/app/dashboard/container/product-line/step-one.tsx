@@ -109,7 +109,7 @@ const StepOne = ({ handleNext, onOpenDetail }: StepOneProps) => {
           </Button>
         }
       >
-        {(lines as ProductLineDetail[]) => (
+        {(_data: ProductLineDetail[]) => (
           <div className="flex flex-col gap-4">
             {lines.map((line) => (
               <button
