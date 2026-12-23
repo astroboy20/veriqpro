@@ -42,7 +42,7 @@ export type ApiHandlerResult<T> = T | Response;
 
 /** Route-handler context: Next.js App Router shape (params arrive as a Promise). */
 export interface ApiHandlerContext {
-  params?: Promise<Record<string, string | string[]>>;
+  params?: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export type ApiHandler<T, C extends ApiHandlerContext = ApiHandlerContext> = (
