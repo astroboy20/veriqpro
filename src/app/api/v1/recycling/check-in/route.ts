@@ -16,14 +16,14 @@ import { z } from "zod";
 
 import { decodeToken } from "@/lib/core/qr-payload";
 import { haversineKm, isWithinRadius, truncateGeo } from "@/lib/core/geo";
-import { validationError } from "@/lib/core/errors";
+import { validationError, ApiError } from "@/lib/core/errors";
 import { withApi, parseJsonBody } from "@/lib/server/api/with-api";
 import { createSupabaseServerClient } from "@/lib/server/supabase/server";
 import { createRepositories } from "@/lib/server/repositories";
 import { requireConsumerSession } from "@/lib/server/auth/session";
 import { awardPoints } from "@/lib/server/reward-engine";
-import type { RecyclingCheckInResponse } from "@/lib/core/types";
-import type { RecyclingCentre } from "@/lib/core/types";
+import type { RecyclingCheckInResponse, RecyclingCentre } from "@/lib/core/types";
+import type { AuthRepositories } from "@/lib/server/auth/common";
 
 export const runtime = "nodejs";
 
@@ -37,13 +37,20 @@ const bodySchema = z.object({
 });
 
 export const POST = withApi(async (request: Request): Promise<RecyclingCheckInResponse> => {
-  // Authenticate the consumer session.
+  // Create a base Supabase client for auth resolution.
   const db = createSupabaseServerClient();
   const repos = createRepositories(db);
 
+  // Build an AuthRepositories-compatible view for session resolution.
+  const authRepos: AuthRepositories = {
+    manufacturers: repos.manufacturers as unknown as AuthRepositories["manufacturers"],
+    apiKeys: repos.apiKeys as unknown as AuthRepositories["apiKeys"],
+  };
+
+  // Authenticate the consumer session — returns consumer-scoped repositories.
   const session = await requireConsumerSession(
     request.headers.get("cookie"),
-    repos as Parameters<typeof requireConsumerSession>[1],
+    authRepos,
     { method: request.method, headers: request.headers },
   );
   const { consumerId, repositories } = session;
@@ -65,7 +72,7 @@ export const POST = withApi(async (request: Request): Promise<RecyclingCheckInRe
     throw validationError("Product not found.");
   }
   if (!productLine.recyclingEnabled) {
-    throw new (await import("@/lib/core/errors")).ApiError(
+    throw new ApiError(
       "VALIDATION_ERROR",
       "Recycling is not enabled for this product.",
     );
@@ -79,7 +86,7 @@ export const POST = withApi(async (request: Request): Promise<RecyclingCheckInRe
   let nearestCentreKm: number | null = null;
 
   if (centres.length > 0) {
-    // Find nearest centre and check 500 m eligibility.
+    // Find nearest centre distance.
     let nearestKm = Infinity;
     for (const centre of centres) {
       const distKm = haversineKm(consumerGeo, { lat: centre.lat, lng: centre.lng });
@@ -87,7 +94,7 @@ export const POST = withApi(async (request: Request): Promise<RecyclingCheckInRe
     }
     nearestCentreKm = nearestKm;
 
-    // Check if within 500 m of ANY centre (Req 7.3).
+    // Check if within 500 m of ANY registered centre (Req 7.3).
     recyclingEligible = centres.some((centre: RecyclingCentre) =>
       isWithinRadius(consumerGeo, { lat: centre.lat, lng: centre.lng }, RECYCLING_RADIUS_METRES),
     );
