@@ -42,6 +42,9 @@ export const rewardsApi = createApi({
       query: (body) => ({ url: "/recycling/check-in", method: "POST", body }),
       invalidatesTags: ["Rewards"],
     }),
+    getRecyclingCentres: builder.query<RecyclingCentreDto[], void>({
+      query: () => "/recycling/centres",
+    }),
   }),
 });
 
@@ -49,6 +52,7 @@ export const {
   useGetMyRewardsQuery,
   useGetLeaderboardQuery,
   useRecyclingCheckInMutation,
+  useGetRecyclingCentresQuery,
 } = rewardsApi;
 
 /**
