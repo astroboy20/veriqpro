@@ -137,8 +137,8 @@ Implement the approved VeriQPro MVP design on top of the existing Next.js 15 / R
     - Duplicate-window prevention for same serial/consumer, ledger totals match cached balance after each award, tier-crossing notification render at 500 points
     - _Requirements: 5.1, 5.3, 5.6_
 
-- [-] 11. Implement recycling module
-  - [-] 11.1 Implement recycling centres, check-in endpoint, and `/recycle` screen
+- [x] 11. Implement recycling module
+  - [x] 11.1 Implement recycling centres, check-in endpoint, and `/recycle` screen
     - Recycling-centre CRUD (name, address, lat/lng) via repositories; `POST /api/v1/recycling/check-in` with geo attestation: haversine check within 500 m of a registered centre, award bonus ledger row (`RECYCLING_BONUS`, default 20) only inside radius, standard points otherwise; per-product-line recycling toggle isolation; `/recycle` screen dispatches `rewardsApi.recyclingCheckIn` with pending spinner and result feedback
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6_
   - [ ]* 11.2 Write recycling unit/integration tests
