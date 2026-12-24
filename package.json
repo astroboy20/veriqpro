@@ -23,7 +23,7 @@
     "next": "^15.5.31",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-is": "^19.0.0",
+    "react-is": "^19.3.1",
     "react-qr-code": "^2.2.0",
     "react-redux": "^9.3.2",
     "recharts": "^3.11.3",

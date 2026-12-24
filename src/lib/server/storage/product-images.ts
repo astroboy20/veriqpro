@@ -119,7 +119,7 @@ export class SupabaseProductImageStorage implements ProductImageStorage {
     const scope = input.target === "logo" ? "logos" : "products";
     const objectKey = `${scope}/${this.newObjectKey()}.${extension}`;
     const bucketPath = `${input.manufacturerId}/${objectKey}`;
-    const body = new Blob([input.bytes], { type: input.contentType });
+    const body = new Blob([input.bytes.buffer as ArrayBuffer], { type: input.contentType });
     const { error } = await this.db.storage
       .from(PRODUCT_IMAGES_BUCKET)
       .upload(bucketPath, body, { contentType: input.contentType, upsert: false });
