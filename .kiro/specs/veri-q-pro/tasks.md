@@ -145,26 +145,26 @@ Implement the approved VeriQPro MVP design on top of the existing Next.js 15 / R
     - Centre CRUD round trip, inside-radius bonus + standard points vs outside-radius standard-only, flag toggle leaves other lines unchanged, recycling ledger rows recorded
     - _Requirements: 7.2, 7.4, 7.5, 7.6_
 
-- [ ] 12. Implement analytics dashboard and counterfeit alerts
-  - [ ] 12.1 Implement analytics endpoints and alert engine
+- [x] 12. Implement analytics dashboard and counterfeit alerts
+  - [x] 12.1 Implement analytics endpoints and alert engine
     - `src/lib/server/alert-engine.ts`: rolling 24 h per-serial scan count vs the line's threshold, idempotent single open alert per serial per window; `GET /api/v1/analytics` (total codes, active lines, codes this calendar month, verified scans, previous-6-month monthly buckets, per-line breakdown with counts + percentages, geographic top-10), `GET /api/v1/analytics/alerts`, alert resolve action, threshold update with minimum 2/default 5; near-real-time refresh cadence ≤30 s
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.7, 6.8_
-  - [ ] 12.2 Wire analytics screens and dashboard home
+  - [x] 12.2 Wire analytics screens and dashboard home
     - Summary cards from `analyticsApi.getAnalytics` (30 s polling), Recharts monthly bar chart styled from `src/lib/ui/tokens.ts`, per-product scan breakdown, top-10 geographic list, alerts panel with resolve action, per-line threshold configuration form, alert detail view (product name, serial, scan count, geo summary); responsive multi-column layout at 1280 px and stacked single column at 375/768 px with legible chart axes; remove mobile-only wrapper gate on the dashboard subtree
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.6, 6.8, 11.1, 11.2, 11.3, 11.4_
   - [ ]* 12.3 Write analytics unit/integration tests
     - Aggregation counts vs seeded data, threshold-burst sequence raising a visible alert, alert detail content, threshold <2 rejection including `23514` translation
     - _Requirements: 6.5, 6.6, 6.7_
 
-- [ ] 13. Implement API keys and third-party API surface completion
-  - [ ] 13.1 Implement `/api/v1/api-keys` endpoints and dashboard panel
+- [x] 13. Implement API keys and third-party API surface completion
+  - [x] 13.1 Implement `/api/v1/api-keys` endpoints and dashboard panel
     - List/issue keys per manufacturer (`generateApiKey`, hash-stored, plaintext shown once, prefix identification, revocation); dashboard API-keys panel consuming `apiKeysApi` with pending spinner; API-key auth path across product-lines/codes/analytics endpoints with 500/min rate limit and `Retry-After`; scan-event retrieval endpoint for third-party clients scoped to the key's manufacturer
     - _Requirements: 9.1, 9.2, 9.4, 9.5, 9.6_
   - [ ]* 13.2 Write API-key unit/integration tests
     - Valid key authenticates; revoked/unknown key returns 401; bulk generation and scan retrieval scoped to the key's manufacturer; API burst beyond 500/min returns 429 with `Retry-After`
     - _Requirements: 9.1, 9.2, 9.6_
 
-- [ ] 14. Checkpoint — core implementation complete
+- [x] 14. Checkpoint — core implementation complete
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 15. Write property-based tests for the 19 design correctness properties (fast-check, ≥100 runs each, tagged `Feature: veri-q-pro, Property {n}: {summary}`)

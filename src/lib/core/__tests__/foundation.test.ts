@@ -15,7 +15,7 @@ const ERROR_CODES = Object.keys(ERROR_STATUS) as Array<keyof typeof ERROR_STATUS
 
 describe("foundation: alias resolution and core modules", () => {
   it("imports shared core modules through the @/ alias", () => {
-    expect(ERROR_CODES.length).toBe(15);
+    expect(ERROR_CODES.length).toBe(16);
     expect(typeof ApiError).toBe("function");
   });
 

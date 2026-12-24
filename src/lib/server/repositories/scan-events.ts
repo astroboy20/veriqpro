@@ -17,7 +17,6 @@ import {
   newRecordId,
   numberOrNull,
   textOrNull,
-  throwOnError,
   toIso,
   translatePostgresError,
 } from "@/lib/server/repositories/shared";
@@ -147,6 +146,21 @@ export class ScanEventRepository {
       country: textOrNull(row.country),
       scanCount: numberOrThrowSafe(row.scan_count),
     }));
+  }
+
+  /**
+   * Total verified (valid = true) scan events for a manufacturer across all
+   * time (analytics summary metric; Req 6.1). Ownership is scoped via the
+   * codes join, applied explicitly alongside RLS.
+   */
+  async countVerifiedForManufacturer(manufacturerId: string): Promise<number> {
+    const { count, error } = await this.db
+      .from("scan_events")
+      .select("id, codes!inner(manufacturer_id)", { count: "exact", head: true })
+      .eq("codes.manufacturer_id", manufacturerId)
+      .eq("valid", true);
+    if (error) throw translatePostgresError(error);
+    return count ?? 0;
   }
 
   /**
