@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "test": "vitest --run",
-    "test:run": "vitest --run"
+    "test:run": "vitest --run",
+    "seed:demo": "node scripts/seed-demo.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.6",

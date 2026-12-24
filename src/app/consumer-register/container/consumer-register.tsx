@@ -16,6 +16,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useConsumerRegisterMutation } from "@/store/api/consumer-auth";
 import { ErrorBanner } from "@/components/ui/error-banner";
+import { Spinner } from "@/components/ui/spinner";
 import type { ApiClientError } from "@/store/api/base";
 
 /** Client-side mirror of the server password policy (Req 1.7). */
@@ -174,7 +175,14 @@ export function ConsumerRegisterContainer() {
         disabled={isLoading || !isValid}
         className="mt-2 flex h-12 w-full items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary/80 px-6 text-sm font-semibold text-white transition-colors hover:from-primary/90 hover:to-primary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {isLoading ? "Creating account…" : "Sign up free"}
+        {isLoading ? (
+          <>
+            <Spinner size="sm" label="Creating account" />
+            Creating account…
+          </>
+        ) : (
+          "Sign up free"
+        )}
       </button>
 
       {/* Back to scan */}

@@ -7,8 +7,8 @@
  * CSS custom properties consumed by the theme tokens in `tailwind.config.ts`,
  * and keyframes for Tailwind animation utilities — nothing else.
  *
- * Design language (Requirements 10.6 / 11.1): dark-accent palette with a deep
- * slate/indigo base and cyan/emerald highlights; `rounded-2xl` cards,
+ * Design language (Requirements 10.6 / 11.1): Mizar Amazing Foods brand
+ * greens (deep `#071a0f` / primary `#0b7337` / bright `#1daf5b`); `rounded-2xl` cards,
  * `bg-gradient-to-br` accents, transition/hover states, glassmorphism
  * dashboard cards (`bg-white/70 dark:bg-slate-900/70 backdrop-blur`), and
  * consumer text at >= 14px (`text-sm` floor).
@@ -34,33 +34,33 @@
     --card-foreground: 222 47% 11%;
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
-    /* Dark-accent primary: deep indigo with a cyan-forward foreground. */
-    --primary: 239 84% 26%;
+    /* Mizar primary green (#0b7337) with mint secondary/accent surfaces. */
+    --primary: 145 82% 25%;
     --primary-foreground: 210 40% 98%;
-    --secondary: 241 33% 92%;
-    --secondary-foreground: 239 54% 26%;
+    --secondary: 145 32% 92%;
+    --secondary-foreground: 145 55% 18%;
     --muted: 214 32% 91%;
     --muted-foreground: 215 16% 40%;
-    /* Cyan highlight accent. */
-    --accent: 190 94% 90%;
-    --accent-foreground: 190 94% 16%;
+    /* Mint highlight accent (#d1e5da family). */
+    --accent: 145 30% 86%;
+    --accent-foreground: 145 60% 12%;
     --destructive: 0 72% 45%;
     --destructive-foreground: 210 40% 98%;
     --border: 214 32% 86%;
     --input: 214 32% 86%;
-    --ring: 239 84% 36%;
-    /* Chart series: cyan/emerald-forward on the dark dashboard. */
-    --chart-1: 190 95% 40%;
+    --ring: 145 82% 32%;
+    /* Chart series: brand greens with a palm-amber accent. */
+    --chart-1: 145 71% 40%;
     --chart-2: 174 66% 42%;
-    --chart-3: 239 84% 60%;
-    --chart-4: 160 84% 45%;
+    --chart-3: 38 92% 50%;
+    --chart-4: 200 80% 50%;
     --chart-5: 217 91% 65%;
     --radius: 1rem;
-    /* Gradient accent endpoints — brand teal family (#0A2629 anchored). */
-    --gradient-brand-from: #0A2629;
-    --gradient-brand-to: #0E5E63;
-    --gradient-brand-soft-from: #E8F1F0;
-    --gradient-brand-soft-to: #CFE5E3;
+    /* Gradient accent endpoints — Mizar deep-to-primary green. */
+    --gradient-brand-from: #071a0f;
+    --gradient-brand-to: #0b7337;
+    --gradient-brand-soft-from: #eef6f1;
+    --gradient-brand-soft-to: #d1e5da;
   }
   .dark {
     /* Dark-accent dashboard: deep slate/indigo base. */
@@ -70,29 +70,29 @@
     --card-foreground: 210 40% 98%;
     --popover: 222 42% 11%;
     --popover-foreground: 210 40% 98%;
-    --primary: 190 95% 45%;
-    --primary-foreground: 222 47% 9%;
+    --primary: 145 71% 52%;
+    --primary-foreground: 145 60% 8%;
     --secondary: 222 32% 18%;
     --secondary-foreground: 210 40% 98%;
     --muted: 222 32% 16%;
     --muted-foreground: 215 20% 70%;
-    /* Emerald highlight accent in dark mode. */
-    --accent: 174 66% 20%;
-    --accent-foreground: 174 84% 92%;
+    /* Deep-green highlight accent in dark mode. */
+    --accent: 145 45% 16%;
+    --accent-foreground: 145 60% 90%;
     --destructive: 0 72% 58%;
     --destructive-foreground: 210 40% 98%;
     --border: 222 32% 20%;
     --input: 222 32% 20%;
-    --ring: 190 95% 55%;
-    --chart-1: 190 95% 50%;
+    --ring: 145 71% 55%;
+    --chart-1: 145 71% 50%;
     --chart-2: 174 66% 50%;
-    --chart-3: 239 84% 70%;
-    --chart-4: 160 84% 55%;
+    --chart-3: 38 92% 60%;
+    --chart-4: 200 80% 60%;
     --chart-5: 217 91% 75%;
-    --gradient-brand-from: #0C3033;
-    --gradient-brand-to: #12707A;
-    --gradient-brand-soft-from: #122B2E;
-    --gradient-brand-soft-to: #0F4A4F;
+    --gradient-brand-from: #071a0f;
+    --gradient-brand-to: #0b7337;
+    --gradient-brand-soft-from: #0a2013;
+    --gradient-brand-soft-to: #0d3b21;
   }
 }
 

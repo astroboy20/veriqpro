@@ -19,8 +19,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Veriqpro",
-  description: "Verify your products",
+  title: "VeriQPro · Product Authentication",
+  description:
+    "VeriQPro protects brands against counterfeits with secure QR codes, instant consumer verification, rewards, and scan analytics.",
 };
 
 export default function RootLayout({

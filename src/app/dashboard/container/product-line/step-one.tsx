@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
 import { QueryState } from "@/components/ui/query-state";
+import { Spinner } from "@/components/ui/spinner";
 import {
   useCreateProductLineMutation,
   useGetProductLinesQuery,
@@ -152,7 +153,14 @@ const StepOne = ({ handleNext, onOpenDetail }: StepOneProps) => {
                 disabled={isCreating || !name.trim()}
                 className="rounded-full"
               >
-                {isCreating ? "Adding…" : "Add"}
+                {isCreating ? (
+                  <>
+                    <Spinner size="sm" label="Adding product line" />
+                    Adding…
+                  </>
+                ) : (
+                  "Add"
+                )}
               </Button>
             </div>
           </div>

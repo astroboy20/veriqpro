@@ -16,7 +16,7 @@
  * (Req 11.1–11.4).  All async states route through `QueryState`.
  */
 
-import { ArrowLeft, Menu, ShieldAlert, CheckCircle2, Loader2 } from "lucide-react";
+import { ArrowLeft, Menu, ShieldAlert, CheckCircle2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 import {
@@ -317,7 +317,7 @@ function AlertItem({
           disabled={isLoading}
           className="shrink-0 self-start rounded-lg border border-border px-3 py-1 text-xs font-semibold transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 sm:self-center"
         >
-          {isLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : "Resolve"}
+          {isLoading ? <Spinner size="sm" label="Resolving alert" /> : "Resolve"}
         </button>
       )}
     </div>

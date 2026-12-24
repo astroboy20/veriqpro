@@ -14,6 +14,7 @@ import React from "react";
 import { useAnalyticsQuery } from "@/store/api/analytics";
 import { useLogoutMutation } from "@/store/api/auth";
 import { QueryState } from "@/components/ui/query-state";
+import { Spinner } from "@/components/ui/spinner";
 import { analyticsApi } from "@/store/api/analytics";
 import { apiKeysApi } from "@/store/api/api-keys";
 import { authApi } from "@/store/api/auth";
@@ -142,7 +143,11 @@ function LogoutButton() {
       disabled={isLoading}
       className="rounded-lg p-1 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
     >
-      <LogOut className="h-5 w-5 text-foreground" />
+      {isLoading ? (
+        <Spinner size="sm" label="Signing out" className="text-foreground" />
+      ) : (
+        <LogOut className="h-5 w-5 text-foreground" />
+      )}
     </button>
   );
 }
@@ -154,7 +159,12 @@ export function DashboardHome() {
     <main className="px-4 py-5 sm:px-6">
       {/* Header */}
       <header className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Dashboard</h1>
+        <div>
+          <h1 className="text-2xl font-semibold">Dashboard</h1>
+          <p className="text-sm text-muted-foreground">
+            VeriQPro · Mizar Amazing Foods workspace
+          </p>
+        </div>
         <LogoutButton />
       </header>
 

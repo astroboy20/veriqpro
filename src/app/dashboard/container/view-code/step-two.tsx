@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import QRCode from "react-qr-code";
 
+import { Spinner } from "@/components/ui/spinner";
 import { QueryState } from "@/components/ui/query-state";
 import { useListCodesQuery } from "@/store/api/codes";
 import type { CodeDto, ProductLineDetail } from "@/lib/core/types";
@@ -72,6 +73,17 @@ interface CodeRowProps {
 
 const CodeRow = ({ code }: CodeRowProps) => {
   const qrContainerRef = useRef<HTMLDivElement>(null);
+  const [downloading, setDownloading] = useState(false);
+
+  const handleDownload = async () => {
+    if (!qrContainerRef.current || downloading) return;
+    setDownloading(true);
+    try {
+      await downloadQrPng(qrContainerRef.current, filename);
+    } finally {
+      setDownloading(false);
+    }
+  };
   // Encode the public verify URL so any phone camera can open the result
   // page directly; bare tokens only work through the in-app scanner.
   const qrValue = code.token
@@ -111,13 +123,13 @@ const CodeRow = ({ code }: CodeRowProps) => {
       <button
         type="button"
         aria-label={`Download QR for ${displaySerial}`}
-        onClick={() => {
-          if (qrContainerRef.current) {
-            downloadQrPng(qrContainerRef.current, filename);
-          }
-        }}
-        className="shrink-0 rounded-lg border border-border p-2 text-muted-foreground transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={handleDownload}
+        disabled={downloading}
+        className="shrink-0 rounded-lg border border-border p-2 text-muted-foreground transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
       >
+        {downloading ? (
+          <Spinner size="sm" label="Preparing PNG" />
+        ) : (
         <svg
           xmlns="http://www.w3.org/2000/svg"
           viewBox="0 0 24 24"
@@ -133,6 +145,7 @@ const CodeRow = ({ code }: CodeRowProps) => {
           <path d="M6 9l6 6 6-6" />
           <path d="M3 21h18" />
         </svg>
+        )}
       </button>
     </div>
   );

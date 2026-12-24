@@ -3,8 +3,9 @@ import type { Config } from "tailwindcss";
 /**
  * VeriQPro Tailwind theme (Requirements 10.6 / 11.1).
  *
- * The dark-accent palette (deep slate/indigo base with cyan/emerald
- * highlights) is defined once here and mirrored by the CSS custom properties
+ * The palette anchors on the Mizar Amazing Foods brand greens (deep
+ * `#071a0f`, primary `#0b7337`, bright `#1daf5b`) defined once here and
+ * mirrored by the CSS custom properties
  * in `src/app/globals.css`. Screens compose Tailwind utilities only:
  * `rounded-2xl` cards, `bg-gradient-to-br` accents, transition/hover states,
  * and glassmorphism dashboard cards (`bg-white/70 dark:bg-slate-900/70
@@ -44,10 +45,13 @@ const config: Config = {
         sans: ["var(--font-inter)", "system-ui", "sans-serif"],
       },
       colors: {
-        /* Brand color: the deep teal used across the product's CTAs. */
+        /* Mizar Amazing Foods brand greens (demo tenant branding). */
         brand: {
-          DEFAULT: "#0A2629",
+          DEFAULT: "#0b7337",
           foreground: "#FFFFFF",
+          deep: "#071a0f",
+          bright: "#1daf5b",
+          soft: "#d1e5da",
         },
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",

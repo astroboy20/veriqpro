@@ -43,8 +43,13 @@ const Register = () => {
   const router = useRouter();
   const [register, { isLoading: isRegistering, error: registerError }] =
     useRegisterMutation();
-  const [uploadProductImage] = useUploadProductImageMutation();
-  const [updateProfile] = useUpdateProfileMutation();
+  const [uploadProductImage, { isLoading: isUploadingLogo }] =
+    useUploadProductImageMutation();
+  const [updateProfile, { isLoading: isUpdatingProfile }] =
+    useUpdateProfileMutation();
+  // Registration, logo upload, and profile save run back-to-back after
+  // submit — keep the button in its busy state across the whole sequence.
+  const isBusy = isRegistering || isUploadingLogo || isUpdatingProfile;
 
   const [form, setForm] = useState({
     holderName: "",
@@ -244,7 +249,7 @@ const Register = () => {
                   variant="text"
                   value={form.companyName}
                   name="companyName"
-                  placeholder="Diageo"
+                  placeholder="Mizar Amazing Foods"
                   onChange={handleChange}
                 />
                 <InputContainer
@@ -252,7 +257,7 @@ const Register = () => {
                   variant="email"
                   value={form.companyEmail}
                   name="companyEmail"
-                  placeholder="Diageobrands@yahoo.com"
+                  placeholder="info@mizareridanus.com"
                   onChange={handleChange}
                 />
                 <InputContainer
@@ -260,7 +265,7 @@ const Register = () => {
                   variant="text"
                   value={form.address}
                   name="address"
-                  placeholder="Southampton road"
+                  placeholder="5 Ajayi Street, Yaba"
                   onChange={handleChange}
                 />
                 <InputContainer
@@ -285,7 +290,7 @@ const Register = () => {
                   variant="text"
                   value={form.industryType}
                   name="industryType"
-                  placeholder="Alcohol beverage company"
+                  placeholder="Food & beverage manufacturing"
                   onChange={handleChange}
                 />
                 <InputContainer
@@ -311,7 +316,7 @@ const Register = () => {
                   variant="text"
                   value={form.website}
                   name="website"
-                  placeholder="diageo.com"
+                  placeholder="mizareridanusfoodandbeverages.com"
                   onChange={handleChange}
                 />
                 <InputContainer
@@ -319,7 +324,7 @@ const Register = () => {
                   variant="text-area"
                   value={form.description}
                   name="description"
-                  placeholder="Diageo plc is a British multinational alcoholic beverage company..."
+                  placeholder="Mizar Amazing Foods produces rice, oils and spices for households across Nigeria and Africa..."
                   onChange={handleChange}
                 />
                 <div className="flex flex-col gap-2">
@@ -346,10 +351,10 @@ const Register = () => {
                   <Button
                     type="submit"
                     variant="brand"
-                    disabled={!stepTwoComplete || isRegistering}
+                    disabled={!stepTwoComplete || isBusy}
                     className="h-[55px] w-full rounded-full text-lg font-medium"
                   >
-                    {isRegistering ? (
+                    {isBusy ? (
                       <span className="flex items-center justify-center gap-2">
                         <Spinner size="sm" label="Creating account" />
                         Creating account…

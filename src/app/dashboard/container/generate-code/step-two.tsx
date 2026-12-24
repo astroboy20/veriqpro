@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import QRCode from "react-qr-code";
 import { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import type { CodeDto } from "@/lib/core/types";
 
 /** Format an ISO date string to e.g. "10 Jan 2026". */
@@ -75,9 +76,14 @@ const StepTwo = ({ code, router }: StepTwoProps) => {
     code.serial.length > 12 ? `${code.serial.slice(0, 12)}…` : code.serial;
   const filename = `vqp-${code.serial.slice(0, 8)}.png`;
 
-  const handleDownload = () => {
-    if (qrContainerRef.current) {
-      downloadQrPng(qrContainerRef.current, filename);
+  const [downloading, setDownloading] = useState(false);
+  const handleDownload = async () => {
+    if (!qrContainerRef.current || downloading) return;
+    setDownloading(true);
+    try {
+      await downloadQrPng(qrContainerRef.current, filename);
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -119,8 +125,19 @@ const StepTwo = ({ code, router }: StepTwoProps) => {
 
         {/* Actions */}
         <div className="flex w-full flex-col gap-3">
-          <Button className="rounded-full" onClick={handleDownload}>
-            Download PNG
+          <Button
+            className="rounded-full"
+            onClick={handleDownload}
+            disabled={downloading}
+          >
+            {downloading ? (
+              <>
+                <Spinner size="sm" label="Preparing PNG" />
+                Preparing…
+              </>
+            ) : (
+              "Download PNG"
+            )}
           </Button>
           <Button
             variant="outline"
