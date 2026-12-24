@@ -30,7 +30,7 @@ export function ProductLineDetail({
       <QueryState
         isLoading={isLoading}
         isError={isError}
-        error={(error ?? undefined) as ApiClientError | undefined}
+        error={error ?? undefined}
         data={data as ProductLineDetailDto | undefined}
         onRetry={() => refetch()}
         skeletonVariant="card"

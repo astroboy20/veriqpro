@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react";
 
+import type { SerializedError } from "@reduxjs/toolkit";
+
 import type { ApiClientError } from "@/store/api/base";
 
 import { EmptyState } from "./empty-state";
@@ -28,8 +30,11 @@ export interface QueryStateProps<T> {
   isLoading: boolean;
   /** True when the query rejected (takes precedence over `error` when set). */
   isError?: boolean;
-  /** Typed error from the shared base query normalization. */
-  error?: ApiClientError | null;
+  /**
+   * Error from RTK Query — may be `ApiClientError`, `SerializedError`, or
+   * null/undefined. Normalized to `ApiClientError` internally before display.
+   */
+  error?: ApiClientError | SerializedError | null;
   /** True when the query fulfilled with an empty result (list/array/0 rows). */
   isEmpty?: boolean;
   /** Retry callback wired to refetch/re-dispatch. */
@@ -51,6 +56,26 @@ export interface QueryStateProps<T> {
   renderError?: (error: ApiClientError, retry?: () => void) => ReactNode;
   /** Render prop receiving the typed fulfilled data. */
   children: (data: T) => ReactNode;
+}
+
+/** Coerce any RTK Query error shape into the display-safe `ApiClientError`. */
+function toApiClientError(
+  err: ApiClientError | SerializedError | null | undefined,
+): ApiClientError {
+  if (!err) {
+    return { status: 0, code: "UNKNOWN_ERROR", message: "The request could not be completed." };
+  }
+  // ApiClientError always has `status` as a number field.
+  if ("status" in err && typeof (err as ApiClientError).status === "number") {
+    return err as ApiClientError;
+  }
+  // SerializedError has `message` and optionally `name`/`code` as strings.
+  const se = err as SerializedError;
+  return {
+    status: 0,
+    code: se.code ?? "UNKNOWN_ERROR",
+    message: se.message ?? "The request could not be completed.",
+  };
 }
 
 export function QueryState<T>({
@@ -78,11 +103,7 @@ export function QueryState<T>({
     );
   }
   if (isError || error) {
-    const failure: ApiClientError = error ?? {
-      status: 0,
-      code: "UNKNOWN_ERROR",
-      message: "The request could not be completed.",
-    };
+    const failure = toApiClientError(error);
     return renderError ? (
       renderError(failure, onRetry)
     ) : (
