@@ -1,21 +1,23 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Manrope } from "next/font/google";
 import "./globals.css";
 import Wrapper from "@/components/wrapper";
 import { StoreProvider } from "@/store/provider";
 import { cn } from "@/lib/utils";
 
 /**
- * Inter: a neutral, highly legible UI sans with tabular figures — it carries
- * dense dashboard analytics, form-heavy onboarding, and the mobile-first
- * consumer screens, and it satisfies the >= 14px readability requirement
- * (Requirement 10.6) without the display-serif quirks of the previous font.
- * The exposed CSS variable feeds the `font-sans` token in tailwind.config.ts.
+ * Manrope: a geometric sans with warm, rounded terminals — friendly enough
+ * for consumer food-brand screens and crisp enough for dense dashboard
+ * analytics. Variable weights (400–800) cover body copy through display
+ * headlines from a single font file, and it satisfies the >= 14px
+ * readability requirement (Requirement 10.6). The exposed CSS variable
+ * feeds the `font-sans` token in tailwind.config.ts.
  */
-const inter = Inter({
+const manrope = Manrope({
   subsets: ["latin"],
   display: "swap",
-  variable: "--font-inter",
+  variable: "--font-manrope",
+  weight: ["400", "500", "600", "700", "800"],
 });
 
 export const metadata: Metadata = {
@@ -31,7 +33,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={cn(inter.variable, "font-sans")}>
+      <body className={cn(manrope.variable, "font-sans")}>
         <StoreProvider>
           <Wrapper>{children}</Wrapper>
         </StoreProvider>

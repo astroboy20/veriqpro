@@ -42,7 +42,7 @@ const config: Config = {
           "0 2px 4px 0 rgb(15 23 42 / 0.08), 0 16px 40px -12px rgb(15 23 42 / 0.28)",
       },
       fontFamily: {
-        sans: ["var(--font-inter)", "system-ui", "sans-serif"],
+        sans: ["var(--font-manrope)", "system-ui", "sans-serif"],
       },
       colors: {
         /* Mizar Amazing Foods brand greens (demo tenant branding). */
@@ -109,10 +109,15 @@ const config: Config = {
           from: { opacity: "0", transform: "translateY(8px)" },
           to: { opacity: "1", transform: "translateY(0)" },
         },
+        float: {
+          "0%, 100%": { transform: "translateY(0)" },
+          "50%": { transform: "translateY(-10px)" },
+        },
       },
       animation: {
         "fade-in": "fade-in 200ms cubic-bezier(0.4, 0, 0.2, 1) both",
         "slide-up": "slide-up 240ms cubic-bezier(0.4, 0, 0.2, 1) both",
+        float: "float 6s ease-in-out infinite",
       },
     },
   },

@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Trophy,
 } from "lucide-react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -126,6 +127,24 @@ const FAQS = [
 export default function Home() {
   const router = useRouter();
 
+  // Scroll-reveal: elements tagged `data-reveal` settle in once observed.
+  useEffect(() => {
+    const elements = document.querySelectorAll<HTMLElement>("[data-reveal]");
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-revealed");
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.12 },
+    );
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <main className="flex min-h-[100dvh] flex-col bg-white text-foreground">
       {/* Header */}
@@ -172,22 +191,34 @@ export default function Home() {
       <section className="px-5 py-14 sm:px-8 sm:py-20">
         <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-2">
           <div>
-            <span className="inline-block rounded-full bg-accent px-3 py-1 text-sm font-medium text-accent-foreground">
+            <span
+              className="inline-block animate-slide-up rounded-full bg-accent px-3 py-1 text-sm font-medium text-accent-foreground"
+              style={{ animationDelay: "0ms" }}
+            >
               Product authentication platform
             </span>
-            <h1 className="mt-5 text-4xl font-bold leading-[1.08] tracking-tight text-brand-deep sm:text-5xl lg:text-6xl">
+            <h1
+              className="mt-5 animate-slide-up text-4xl font-bold leading-[1.08] tracking-tight text-brand-deep sm:text-5xl lg:text-6xl"
+              style={{ animationDelay: "90ms" }}
+            >
               Prove every product is genuine.
             </h1>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">
+            <p
+              className="mt-5 max-w-xl animate-slide-up text-lg leading-relaxed text-muted-foreground"
+              style={{ animationDelay: "180ms" }}
+            >
               VeriQPro gives manufacturers secure, unique QR codes for every
               pack. Shoppers verify authenticity in seconds — and brands see
               every scan, alert, and trend in real time.
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div
+              className="mt-8 flex animate-slide-up flex-col gap-3 sm:flex-row sm:items-center"
+              style={{ animationDelay: "270ms" }}
+            >
               <Button
                 variant="brand"
                 size="lg"
-                className="h-14 rounded-full px-8 text-base font-semibold shadow-sm"
+                className="h-14 w-full rounded-full px-8 text-base font-semibold shadow-sm sm:w-auto"
                 onClick={() => router.push("/scan")}
               >
                 <ScanLine />
@@ -196,13 +227,16 @@ export default function Home() {
               <Button
                 variant="outline"
                 size="lg"
-                className="h-14 rounded-full px-8 text-base font-semibold"
+                className="h-14 w-full rounded-full px-8 text-base font-semibold sm:w-auto"
                 onClick={() => router.push("/register")}
               >
                 For manufacturers
               </Button>
             </div>
-            <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
+            <ul
+              className="mt-6 flex animate-slide-up flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground"
+              style={{ animationDelay: "360ms" }}
+            >
               {["No app install", "Works in any mobile browser", "Results in seconds"].map(
                 (point) => (
                   <li key={point} className="flex items-center gap-1.5">
@@ -215,7 +249,10 @@ export default function Home() {
           </div>
 
           {/* Product visual */}
-          <div className="relative mx-auto w-full max-w-md lg:max-w-none">
+          <div
+            className="relative mx-auto w-full max-w-md animate-slide-up lg:max-w-none"
+            style={{ animationDelay: "200ms" }}
+          >
             <div className="rounded-3xl border border-border bg-white p-6 shadow-lg sm:p-8">
               <div className="flex h-64 items-center justify-center sm:h-72">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -242,7 +279,7 @@ export default function Home() {
                 </span>
               </div>
             </div>
-            <div className="absolute -bottom-6 -left-2 flex items-center gap-3 rounded-2xl border border-border bg-white p-4 shadow-lg sm:-left-6">
+            <div className="absolute -bottom-6 -left-2 flex animate-float items-center gap-3 rounded-2xl border border-border bg-white p-4 shadow-lg motion-reduce:animate-none sm:-left-6">
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent text-accent-foreground">
                 <Trophy className="h-5 w-5" />
               </span>
@@ -257,7 +294,7 @@ export default function Home() {
 
       {/* Proof strip */}
       <section className="border-y border-border bg-[#f7faf8] px-5 py-8 sm:px-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-center gap-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-6" data-reveal>
           <p className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">
             Now protecting
           </p>
@@ -311,9 +348,11 @@ export default function Home() {
                 title: "Batches can't be traced",
                 text: "When something goes wrong, nobody can prove which distributor or batch is involved.",
               },
-            ].map((pain) => (
+            ].map((pain, i) => (
               <div
                 key={pain.title}
+                data-reveal
+                style={{ transitionDelay: `${i * 100}ms` }}
                 className="rounded-2xl border border-border bg-white p-6"
               >
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent text-accent-foreground">
@@ -337,7 +376,12 @@ export default function Home() {
           </h2>
           <div className="mt-10 grid gap-8 sm:grid-cols-3 sm:gap-4">
             {STEPS.map((step, i) => (
-              <div key={step.title} className="text-center sm:text-left">
+              <div
+                key={step.title}
+                data-reveal
+                style={{ transitionDelay: `${i * 120}ms` }}
+                className="text-center sm:text-left"
+              >
                 <span className="text-5xl font-bold text-brand-bright">
                   {String(i + 1).padStart(2, "0")}
                 </span>
@@ -358,7 +402,7 @@ export default function Home() {
             Built for both sides of the pack
           </h2>
           <div className="mt-10 grid gap-6 lg:grid-cols-2">
-            <div className="rounded-3xl border border-border bg-white p-6 shadow-sm sm:p-8">
+            <div data-reveal className="rounded-3xl border border-border bg-white p-6 shadow-sm sm:p-8">
               <h3 className="text-lg font-bold text-brand-deep">For brands</h3>
               <ul className="mt-6 space-y-6">
                 {BRAND_FEATURES.map((feature) => (
@@ -383,7 +427,7 @@ export default function Home() {
                 Create your workspace
               </Button>
             </div>
-            <div className="rounded-3xl border border-border bg-white p-6 shadow-sm sm:p-8">
+            <div data-reveal style={{ transitionDelay: "120ms" }} className="rounded-3xl border border-border bg-white p-6 shadow-sm sm:p-8">
               <h3 className="text-lg font-bold text-brand-deep">For shoppers</h3>
               <ul className="mt-6 space-y-6">
                 {SHOPPER_FEATURES.map((feature) => (
@@ -424,10 +468,12 @@ export default function Home() {
             counterfeit.
           </p>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {PRODUCTS.map((product) => (
+            {PRODUCTS.map((product, i) => (
               <article
                 key={product.name}
-                className="overflow-hidden rounded-2xl border border-border bg-white shadow-sm"
+                data-reveal
+                style={{ transitionDelay: `${(i % 3) * 100}ms` }}
+                className="overflow-hidden rounded-2xl border border-border bg-white shadow-sm transition-transform duration-300 hover:-translate-y-1 hover:shadow-md motion-reduce:transition-none"
               >
                 <div className="flex h-56 items-center justify-center bg-white p-6">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -460,9 +506,11 @@ export default function Home() {
             Questions, answered
           </h2>
           <div className="mt-8 space-y-3">
-            {FAQS.map((faq) => (
+            {FAQS.map((faq, i) => (
               <details
                 key={faq.q}
+                data-reveal
+                style={{ transitionDelay: `${i * 80}ms` }}
                 className="group rounded-2xl border border-border bg-white px-5 py-4 shadow-sm"
               >
                 <summary className="cursor-pointer list-none text-base font-semibold marker:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -479,14 +527,25 @@ export default function Home() {
 
       {/* Final CTA */}
       <section className="bg-brand-deep px-5 py-16 text-center text-white sm:px-8 sm:py-20">
-        <h2 className="mx-auto max-w-2xl text-3xl font-bold tracking-tight sm:text-4xl">
+        <h2
+          data-reveal
+          className="mx-auto max-w-2xl text-3xl font-bold tracking-tight sm:text-4xl"
+        >
           Your next pack could be protected today.
         </h2>
-        <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-white/80">
+        <p
+          data-reveal
+          style={{ transitionDelay: "100ms" }}
+          className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-white/80"
+        >
           Scan a code to verify a product, or set up your brand workspace —
           it takes a few minutes.
         </p>
-        <div className="mx-auto mt-8 flex w-full max-w-md flex-col gap-3 sm:flex-row sm:justify-center">
+        <div
+          data-reveal
+          style={{ transitionDelay: "200ms" }}
+          className="mx-auto mt-8 flex w-full max-w-md flex-col gap-3 sm:flex-row sm:justify-center"
+        >
           <Button
             variant="brand"
             size="lg"
