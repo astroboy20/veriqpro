@@ -26,6 +26,9 @@ export default defineConfig({
     },
   },
   test: {
+    // bcrypt cost-12 and fast-check suites exceed the 5s default under
+    // parallel load; allow generous per-test headroom.
+    testTimeout: 30_000,
     environment: "node",
     include: [
       "src/**/__tests__/**/*.test.{ts,tsx}",

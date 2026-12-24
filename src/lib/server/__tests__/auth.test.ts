@@ -6,7 +6,7 @@
  *
  * Validates: Requirements 1.6, 1.8, 8.3, 8.4, 8.6, 8.7, 9.2, 9.5, 9.6
  */
-import { createHash, createHmac } from "node:crypto";
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, ERROR_STATUS } from "@/lib/core/errors";
@@ -22,14 +22,6 @@ import {
   requireManufacturerSession,
   serializeSessionCookie,
 } from "@/lib/server/auth/session";
-import {
-  generateOtpCode,
-  hashOtpCode,
-  issueOtpChallenge,
-  OTP_MAX_ATTEMPTS,
-  resendOtp,
-  verifyOtp,
-} from "@/lib/server/auth/otp";
 import {
   authenticateApiKey,
   parseBearerApiKey,
@@ -63,18 +55,15 @@ import { z } from "zod";
 beforeEach(() => {
   resetServerEnvCache();
   vi.stubEnv("SESSION_SECRET", "test-session-secret");
-  vi.stubEnv("OTP_SECRET", "test-otp-secret");
   vi.stubEnv("SUPABASE_URL", "https://test.supabase.co");
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
   vi.stubEnv("SUPABASE_ANON_KEY", "test-anon-key");
-  vi.stubEnv("RESEND_API_KEY", "");
 });
 
 afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const OTP_SECRET = "test-otp-secret";
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 
 /* ------------------------------------------------------------------ */
@@ -87,16 +76,6 @@ interface SessionRow {
   consumerId: string | null;
   role: string;
   expiresAt: string;
-  createdAt: string;
-}
-
-interface OtpRow {
-  id: string;
-  manufacturerId: string;
-  codeHash: string;
-  expiresAt: string;
-  attempts: number;
-  resendCooldownUntil: string | null;
   createdAt: string;
 }
 
@@ -123,12 +102,9 @@ function makeManufacturer(overrides: Partial<Manufacturer> = {}): Manufacturer {
   };
 }
 
-function makeRepos(options: { sessions?: SessionRow[]; otps?: OtpRow[] } = {}) {
+function makeRepos(options: { sessions?: SessionRow[] } = {}) {
   const sessions = new Map<string, SessionRow>(
     (options.sessions ?? []).map((row) => [row.id, { ...row }]),
-  );
-  const otps = new Map<string, OtpRow>(
-    (options.otps ?? []).map((row) => [row.id, { ...row }]),
   );
   let idCounter = 0;
 
@@ -171,42 +147,6 @@ function makeRepos(options: { sessions?: SessionRow[]; otps?: OtpRow[] } = {}) {
     async deleteSession(id: string) {
       sessions.delete(id);
     },
-    async upsertOtpChallenge(input: {
-      manufacturerId: string;
-      codeHash: string;
-      expiresAt: string;
-      resendCooldownUntil?: string | null;
-    }) {
-      const existing = [...otps.values()].find(
-        (row) => row.manufacturerId === input.manufacturerId,
-      );
-      const row: OtpRow = {
-        id: existing ? existing.id : `otp-${++idCounter}`,
-        manufacturerId: input.manufacturerId,
-        codeHash: input.codeHash,
-        expiresAt: input.expiresAt,
-        attempts: existing ? 0 : 0,
-        resendCooldownUntil: input.resendCooldownUntil ?? null,
-        createdAt: new Date().toISOString(),
-      };
-      otps.set(row.id, row);
-      return { ...row };
-    },
-    async findOtpChallenge(manufacturerId: string) {
-      const row = [...otps.values()].find(
-        (candidate) => candidate.manufacturerId === manufacturerId,
-      );
-      return row ? { ...row } : null;
-    },
-    async updateOtpChallenge(id: string, patch: Partial<OtpRow>) {
-      const row = otps.get(id);
-      if (row) Object.assign(row, patch);
-    },
-    async deleteOtpChallenge(manufacturerId: string) {
-      for (const [id, row] of otps) {
-        if (row.manufacturerId === manufacturerId) otps.delete(id);
-      }
-    },
   };
 
   const apiKeys = {
@@ -246,7 +186,6 @@ function makeRepos(options: { sessions?: SessionRow[]; otps?: OtpRow[] } = {}) {
   return {
     repos: { manufacturers, apiKeys } as unknown as AuthRepositories,
     sessions,
-    otps,
     apiKeys,
   };
 }
@@ -367,122 +306,40 @@ describe("session auth", () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* OTP                                                                 */
+/* Registration flow (immediate activation + session)                   */
 /* ------------------------------------------------------------------ */
 
-describe("otp", () => {
-  it("generates 6-digit codes and never stores plaintext", async () => {
-    const code = generateOtpCode();
-    expect(code).toMatch(/^\d{6}$/);
-    const { repos, otps } = makeRepos();
-    await issueOtpChallenge("01JMFR", "ada@example.com", repos, {
-      code: "123456",
-    });
-    const row = [...otps.values()][0]!;
-    expect(row.codeHash).toBe(hashOtpCode("123456", OTP_SECRET));
-    expect(Object.values(row)).not.toContain("123456");
-  });
-
-  it("verifies correct codes and deletes the challenge", async () => {
-    const { repos, otps } = makeRepos();
-    await issueOtpChallenge("01JMFR", "ada@example.com", repos, {
-      code: "654321",
-    });
-    await verifyOtp("01JMFR", "654321", repos);
-    expect(otps.size).toBe(0);
-  });
-
-  it("rejects incorrect codes with OTP_INVALID and increments attempts", async () => {
-    const { repos, otps } = makeRepos();
-    await issueOtpChallenge("01JMFR", "ada@example.com", repos, {
-      code: "111222",
-    });
-    await expect(verifyOtp("01JMFR", "000000", repos)).rejects.toMatchObject({
-      code: "OTP_INVALID",
-      status: ERROR_STATUS.OTP_INVALID,
-    });
-    const row = [...otps.values()][0]!;
-    expect(row.attempts).toBe(1);
-  });
-
-  it("locks out after five failed attempts with OTP_LOCKED_OUT", async () => {
+describe("registration flow (immediate activation)", () => {
+  it("activates accounts and establishes a session in one step", async () => {
     const { repos } = makeRepos();
-    await issueOtpChallenge("01JMFR", "ada@example.com", repos, {
-      code: "222333",
-    });
-    for (let i = 0; i < OTP_MAX_ATTEMPTS - 1; i += 1) {
-      await expect(verifyOtp("01JMFR", "000000", repos)).rejects.toMatchObject({
-        code: "OTP_INVALID",
-      });
-    }
-    await expect(verifyOtp("01JMFR", "000000", repos)).rejects.toMatchObject({
-      code: "OTP_LOCKED_OUT",
-      status: 429,
-    });
-    // Even the correct code is refused while locked.
-    await expect(verifyOtp("01JMFR", "222333", repos)).rejects.toMatchObject({
-      code: "OTP_LOCKED_OUT",
-    });
-  });
-
-  it("rejects expired challenges with OTP_INVALID", async () => {
-    const now = new Date("2026-01-02T12:00:00.000Z");
-    const { repos } = makeRepos();
-    const issued = await issueOtpChallenge(
-      "01JMFR",
-      "ada@example.com",
+    const activated = await repos.manufacturers.activate("01JMFR");
+    expect(activated.status).toBe("ACTIVE");
+    const created = await createSessionForManufacturer(activated.id, repos);
+    expect(created.setCookie).toContain("vq_session=");
+    const lookup = await getSessionFromRequest(
+      `vq_session=${created.session.id}`,
       repos,
-      { code: "999888", now },
     );
-    const later = new Date(now.getTime() + 11 * 60 * 1000);
-    void issued;
-    await expect(verifyOtp("01JMFR", "999888", repos, later)).rejects.toMatchObject({
-      code: "OTP_INVALID",
-    });
+    expect(lookup?.session.manufacturerId).toBe(activated.id);
+    expect(lookup?.session.role).toBe("manufacturer");
   });
 
-  it("resend within cooldown throws OTP_RESEND_COOLDOWN with retryAfterSeconds", async () => {
-    const now = new Date("2026-01-02T12:00:00.000Z");
+  it("register-then-login round trip yields sessions for the same manufacturer", async () => {
     const { repos } = makeRepos();
-    await issueOtpChallenge("01JMFR", "ada@example.com", repos, {
-      code: "777666",
-      now,
-    });
-    const retryAt = new Date(now.getTime() + 10_000);
-    const failure = await resendOtp("01JMFR", "ada@example.com", repos, retryAt).catch(
-      (error: unknown) => error as ApiError,
+    const registerSession = await createSessionForManufacturer("01JMFR", repos);
+    const account = await checkPasswordCredentials(
+      "ada@example.com",
+      "Str0ng!Pass",
+      repos.manufacturers,
+      {
+        compare: async (plain, hash) =>
+          hash === "bcrypt-hash" && plain === "Str0ng!Pass",
+      },
     );
-    expect(failure).toBeInstanceOf(ApiError);
-    expect((failure as ApiError).code).toBe("OTP_RESEND_COOLDOWN");
-    expect((failure as ApiError).status).toBe(429);
-    expect(
-      (failure as ApiError & { retryAfterSeconds?: number }).retryAfterSeconds,
-    ).toBeGreaterThanOrEqual(1);
-  });
-
-  it("resend after cooldown re-issues a fresh challenge with reset attempts", async () => {
-    const now = new Date("2026-01-02T12:00:00.000Z");
-    const { repos, otps } = makeRepos();
-    await issueOtpChallenge("01JMFR", "ada@example.com", repos, {
-      code: "777666",
-      now,
-    });
-    const later = new Date(now.getTime() + 61_000);
-    await resendOtp("01JMFR", "ada@example.com", repos, later);
-    const row = [...otps.values()][0]!;
-    expect(row.attempts).toBe(0);
-    expect(new Date(row.expiresAt).getTime()).toBeGreaterThan(later.getTime());
-  });
-
-  it("hashes codes with HMAC-SHA256 under OTP_SECRET (timing-safe compare path)", () => {
-    const digest = hashOtpCode("123456", OTP_SECRET);
-    expect(digest).toMatch(/^[0-9a-f]{64}$/);
-    expect(digest).toBe(
-      createHmac("sha256", OTP_SECRET).update("123456", "utf8").digest("hex"),
-    );
-    expect(digest).not.toBe(
-      createHash("sha256").update("123456", "utf8").digest("hex"),
-    );
+    expect(account.id).toBe("01JMFR");
+    const loginSession = await createSessionForManufacturer(account.id, repos);
+    expect(loginSession.session.id).not.toBe(registerSession.session.id);
+    expect(loginSession.session.manufacturerId).toBe("01JMFR");
   });
 });
 
@@ -768,7 +625,7 @@ describe("withApi", () => {
 
   it("wraps handler payloads in the { data } envelope with status 200", async () => {
     const handler = withApi(async () => ({ ok: true }) as { ok: boolean });
-    const response = await handler(jsonRequest({}), {});
+    const response = await handler(jsonRequest({}), { params: Promise.resolve({}) });
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("application/json");
     expect(await response.json()).toEqual({ data: { ok: true } });
@@ -778,7 +635,7 @@ describe("withApi", () => {
     const handler = withApi(async () => {
       throw new ApiError("PRODUCT_LINE_DUPLICATE_NAME", "dup");
     });
-    const response = await handler(jsonRequest({}), {});
+    const response = await handler(jsonRequest({}), { params: Promise.resolve({}) });
     expect(response.status).toBe(ERROR_STATUS.PRODUCT_LINE_DUPLICATE_NAME);
     expect(await response.json()).toEqual({
       error: { code: "PRODUCT_LINE_DUPLICATE_NAME", message: "dup" },
@@ -791,7 +648,7 @@ describe("withApi", () => {
         retryAfterSeconds: 17,
       });
     });
-    const response = await handler(jsonRequest({}), {});
+    const response = await handler(jsonRequest({}), { params: Promise.resolve({}) });
     expect(response.status).toBe(429);
     expect(response.headers.get("retry-after")).toBe("17");
   });
@@ -802,7 +659,7 @@ describe("withApi", () => {
         code: "23505",
       });
     });
-    const uniqueResponse = await unique(jsonRequest({}), {});
+    const uniqueResponse = await unique(jsonRequest({}), { params: Promise.resolve({}) });
     expect(uniqueResponse.status).toBe(500); // SERIAL_COLLISION default mapping
     const uniqueBody = (await uniqueResponse.json()) as {
       error: { code: string; message: string };
@@ -812,7 +669,7 @@ describe("withApi", () => {
     const check = withApi(async () => {
       throw { code: "23514", message: "violates check constraint" };
     });
-    const checkResponse = await check(jsonRequest({}), {});
+    const checkResponse = await check(jsonRequest({}), { params: Promise.resolve({}) });
     expect(checkResponse.status).toBe(422);
     const checkBody = (await checkResponse.json()) as {
       error: { code: string; message: string };
@@ -824,7 +681,7 @@ describe("withApi", () => {
     const handler = withApi(async () => {
       throw new Error("secret database string with password=hunter2");
     });
-    const response = await handler(jsonRequest({}), {});
+    const response = await handler(jsonRequest({}), { params: Promise.resolve({}) });
     expect(response.status).toBe(500);
     const body = (await response.json()) as { error: { code: string; message: string } };
     expect(body.error.code).toBe("INTERNAL_ERROR");

@@ -1,10 +1,10 @@
 /**
  * POST /api/v1/consumer/register (Tasks 10.1; Requirements 4.6, 5.1).
  *
- * Lightweight consumer registration: email + optional display name.
- * Creates a consumer record and a session cookie so the consumer can
- * immediately earn rewards. No password required — consumers are identified
- * by email only.
+ * Consumer registration: email + password (same strength policy as
+ * manufacturers) + optional display name. The password is stored as a
+ * bcrypt hash (cost 12) and never returned; a session cookie is issued so
+ * the consumer can immediately earn rewards.
  *
  * Returns 409 CONSUMER_EMAIL_CONFLICT when the email is already registered.
  */
@@ -16,15 +16,20 @@ import { withApi, parseJsonBody } from "@/lib/server/api/with-api";
 import { createSupabaseServerClient } from "@/lib/server/supabase/server";
 import { createRepositories } from "@/lib/server/repositories";
 import { createSessionForConsumer } from "@/lib/server/auth/session";
+import { hashPassword } from "@/lib/server/auth/password-check";
+import { enforceAuthRateLimit } from "@/lib/server/rate-limit";
+import { passwordSchema } from "@/lib/server/api/schemas";
 
 export const runtime = "nodejs";
 
 const bodySchema = z.object({
   email: z.string().email("Must be a valid email address."),
+  password: passwordSchema,
   displayName: z.string().trim().min(1).max(80).optional(),
 });
 
 export const POST = withApi(async (request: Request) => {
+  enforceAuthRateLimit(request.headers);
   const body = await parseJsonBody(request, bodySchema);
 
   const db = createSupabaseServerClient({});
@@ -36,10 +41,11 @@ export const POST = withApi(async (request: Request) => {
     throw consumerEmailConflict();
   }
 
-  // Create the consumer record.
+  // Create the consumer record (bcrypt hash persisted, never returned).
   const consumer = await repos.consumers.create({
     email: body.email,
     displayName: body.displayName ?? null,
+    passwordHash: await hashPassword(body.password),
   });
 
   // Create a consumer session.

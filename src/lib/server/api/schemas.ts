@@ -56,15 +56,6 @@ export const registerRequestSchema = z.object({
   logoUrl: z.string().trim().max(1000).nullable().optional(),
 });
 
-export const verifyOtpRequestSchema = z.object({
-  holderEmail: z.string().trim().toLowerCase().email().max(320),
-  otp: z.string().trim().regex(/^\d{6}$/),
-});
-
-export const resendOtpRequestSchema = z.object({
-  holderEmail: z.string().trim().toLowerCase().email().max(320),
-});
-
 export const loginRequestSchema = z.object({
   holderEmail: z.string().trim().toLowerCase().email().max(320),
   password: z.string().min(1).max(128),

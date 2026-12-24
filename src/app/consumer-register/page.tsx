@@ -2,8 +2,8 @@
  * `/consumer-register` — consumer registration page (Tasks 10.1, 10.2).
  *
  * Server component shell: delegates rendering to the ConsumerRegisterContainer
- * client component. Consumers register with just an email (and optional display
- * name) to start earning rewards — no password needed.
+ * client component. Consumers register with an email and password (plus an
+ * optional display name) to start earning rewards.
  *
  * Requirements: 4.6, 5.1
  */

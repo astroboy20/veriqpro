@@ -3,17 +3,19 @@
 /**
  * Camera QR scan page — `/scan`
  *
- * Uses the browser's native `BarcodeDetector` API (where available) to scan
- * QR codes from the device camera and routes the consumer to
- * `/verify/[token]`. When `BarcodeDetector` is not supported, falls back to a
- * manual URL entry field (Req 10.5) so consumers who navigate directly via a
- * typed / pasted URL still reach the verify result screen.
+ * Scanning strategy by capability: native `BarcodeDetector` where available
+ * (Chrome/Android), otherwise an in-browser jsQR decode loop over video
+ * frames (covers iOS Safari, which ships `getUserMedia` but no
+ * `BarcodeDetector`), and a manual URL entry field as the final fallback
+ * (Req 10.5) so consumers who navigate directly via a typed / pasted URL
+ * still reach the verify result screen.
  *
  * Requirements: 10.1, 10.3, 10.4, 10.5, 10.6
  */
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import jsQR from "jsqr";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -161,32 +163,67 @@ function CameraScanner({ onDetected }: { onDetected: (token: string) => void }) 
           await videoRef.current.play();
         }
 
-        // Build BarcodeDetector with QR format preference
-        const BarcodeDetectorClass = (
-          window as unknown as {
-            BarcodeDetector: new (opts: { formats: string[] }) => {
-              detect(img: HTMLVideoElement): Promise<{ rawValue: string }[]>;
-            };
-          }
-        ).BarcodeDetector;
-        const detector = new BarcodeDetectorClass({ formats: ["qr_code"] });
+        // Native BarcodeDetector where available; jsQR frame-decoding
+        // otherwise (iOS Safari has getUserMedia but no BarcodeDetector).
+        type NativeDetector = {
+          detect(img: HTMLVideoElement): Promise<{ rawValue: string }[]>;
+        };
+        let detector: NativeDetector | null = null;
+        if (isBarcodeDetectorSupported()) {
+          const BarcodeDetectorClass = (
+            window as unknown as {
+              BarcodeDetector: new (opts: { formats: string[] }) => NativeDetector;
+            }
+          ).BarcodeDetector;
+          detector = new BarcodeDetectorClass({ formats: ["qr_code"] });
+        }
+        const canvas = document.createElement("canvas");
+        let lastJsQrAttemptMs = 0;
 
         async function scanFrame() {
           if (cancelled || detectedRef.current) return;
-          if (videoRef.current && videoRef.current.readyState === 4) {
+          const video = videoRef.current;
+          if (video && video.readyState >= 2) {
+            let rawValues: string[] = [];
             try {
-              const barcodes = await detector.detect(videoRef.current);
-              for (const barcode of barcodes) {
-                const token = extractToken(barcode.rawValue);
-                if (token && !detectedRef.current) {
-                  detectedRef.current = true;
-                  stopStream();
-                  onDetected(token);
-                  return;
+              if (detector) {
+                const barcodes = await detector.detect(video);
+                rawValues = barcodes.map((b) => b.rawValue);
+              } else {
+                const nowMs = performance.now();
+                if (nowMs - lastJsQrAttemptMs >= 150) {
+                  lastJsQrAttemptMs = nowMs;
+                  const width = video.videoWidth || 640;
+                  const height = video.videoHeight || 480;
+                  canvas.width = width;
+                  canvas.height = height;
+                  const ctx = canvas.getContext("2d", {
+                    willReadFrequently: true,
+                  });
+                  if (ctx) {
+                    ctx.drawImage(video, 0, 0, width, height);
+                    const imageData = ctx.getImageData(0, 0, width, height);
+                    const result = jsQR(
+                      imageData.data,
+                      imageData.width,
+                      imageData.height,
+                      { inversionAttempts: "attemptBoth" },
+                    );
+                    if (result?.data) rawValues = [result.data];
+                  }
                 }
               }
             } catch {
               // Detection errors are non-fatal; continue scanning
+            }
+            for (const rawValue of rawValues) {
+              const token = extractToken(rawValue);
+              if (token && !detectedRef.current) {
+                detectedRef.current = true;
+                stopStream();
+                onDetected(token);
+                return;
+              }
             }
           }
           rafRef.current = requestAnimationFrame(scanFrame);
@@ -299,8 +336,10 @@ export default function ScanPage() {
   const [state, setState] = useState<ScanState>({ phase: "detecting" });
 
   useEffect(() => {
-    // Feature detection runs client-side only
-    if (!isBarcodeDetectorSupported()) {
+    // Camera is usable with either BarcodeDetector or the jsQR loop; only a
+    // browser without getUserMedia at all (or on insecure origins) is left
+    // with the manual-entry fallback.
+    if (!navigator.mediaDevices?.getUserMedia) {
       setState({ phase: "unsupported" });
       return;
     }
@@ -401,11 +440,11 @@ export default function ScanPage() {
 
           {state.phase === "unsupported" && (
             <>
-              {/* No BarcodeDetector: show manual fallback immediately (Req 10.5) */}
+              {/* No camera API at all: manual entry is the only path (Req 10.5) */}
               <div className="rounded-2xl border border-amber-400/40 bg-amber-500/10 p-4 text-sm leading-relaxed text-amber-800 dark:text-amber-300">
                 <strong className="font-semibold">Camera scanning unavailable</strong>
                 <p className="mt-1 text-sm">
-                  Your browser does not support QR code scanning. Enter the
+                  Your browser does not support camera access. Enter the
                   verify URL from the product packaging below.
                 </p>
               </div>

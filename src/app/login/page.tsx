@@ -1,11 +1,16 @@
 "use client";
 import { Button } from "@/components/ui/button";
 import { InputContainer } from "../components/input-container";
+import { ErrorBanner } from "@/components/ui/error-banner";
+import { Spinner } from "@/components/ui/spinner";
+import { useLoginMutation } from "@/store/api/auth";
 import { useRouter } from "next/navigation";
 import { useState, ChangeEvent } from "react";
 
 export default function LoginPage() {
   const router = useRouter();
+  const [login, { isLoading: isSigningIn, error: loginError }] =
+    useLoginMutation();
   const [form, setForm] = useState({ email: "", password: "" });
 
   const handleChange = (
@@ -14,10 +19,17 @@ export default function LoginPage() {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // TODO: replace with real authApi.login dispatch (task 6 wiring)
-    router.push("/dashboard");
+    try {
+      await login({
+        holderEmail: form.email.trim(),
+        password: form.password,
+      }).unwrap();
+      router.push("/dashboard");
+    } catch {
+      // failure surfaced via loginError below
+    }
   };
 
   return (
@@ -34,6 +46,7 @@ export default function LoginPage() {
             </p>
           </div>
           <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+            {loginError && <ErrorBanner error={loginError} />}
             <InputContainer
               label="Email address"
               value={form.email}
@@ -53,9 +66,17 @@ export default function LoginPage() {
             <Button
               type="submit"
               variant="brand"
+              disabled={isSigningIn}
               className="h-[55px] w-full rounded-full text-lg font-medium"
             >
-              Sign In
+              {isSigningIn ? (
+                <span className="flex items-center justify-center gap-2">
+                  <Spinner size="sm" label="Signing in" />
+                  Signing in…
+                </span>
+              ) : (
+                "Sign In"
+              )}
             </Button>
             <p className="text-center text-base">
               Don&apos;t have an account?{" "}

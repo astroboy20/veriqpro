@@ -18,6 +18,7 @@ import { baseQuery } from "./base";
 
 export interface ConsumerRegisterRequest {
   email: string;
+  password: string;
   displayName?: string;
 }
 
@@ -33,6 +34,7 @@ export interface ConsumerRegisterResponse {
 
 export interface ConsumerLoginRequest {
   email: string;
+  password: string;
 }
 
 export interface ConsumerLoginResponse {

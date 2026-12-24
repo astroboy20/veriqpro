@@ -9,7 +9,7 @@
 import { withApi } from "@/lib/server/api/with-api";
 import { createSupabaseServerClient } from "@/lib/server/supabase/server";
 import { createRepositories } from "@/lib/server/repositories";
-import { readSessionCookie } from "@/lib/server/auth/session";
+import { getSessionFromRequest } from "@/lib/server/auth/session";
 import type { Consumer, SessionRole } from "@/lib/core/types";
 
 export const runtime = "nodejs";
@@ -26,26 +26,20 @@ export const GET = withApi(async (request: Request): Promise<ConsumerSessionResp
     return { authenticated: false };
   }
 
-  const sessionId = readSessionCookie(cookieHeader);
-  if (!sessionId) {
-    return { authenticated: false };
-  }
-
   const db = createSupabaseServerClient({});
   const repos = createRepositories(db);
 
-  const session = await repos.manufacturers.findSession(sessionId);
-  if (!session || !session.consumerId) {
-    return { authenticated: false };
-  }
-
-  // Check expiry.
-  if (new Date(session.expiresAt).getTime() <= Date.now()) {
+  // Shared session read: enforces expiry and slides the 24h window.
+  const lookup = await getSessionFromRequest(
+    cookieHeader,
+    repos as unknown as Parameters<typeof getSessionFromRequest>[1],
+  );
+  if (!lookup?.session.consumerId) {
     return { authenticated: false };
   }
 
   // Load the consumer record for the session.
-  const consumer = await repos.consumers.findById(session.consumerId);
+  const consumer = await repos.consumers.findById(lookup.session.consumerId);
   if (!consumer) {
     return { authenticated: false };
   }

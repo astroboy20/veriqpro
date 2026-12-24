@@ -1,7 +1,7 @@
 /**
  * Shared auth plumbing (Task 5.2).
  *
- * Timing-safe hex comparison helper reused by the OTP and API-key paths, and
+ * Timing-safe hex comparison helper reused by the API-key path, and
  * the repository *interfaces* consumed by the auth modules. Modules accept an
  * already-composed repository set (route handlers compose repositories over
  * a request-scoped Supabase client) so tests can inject plain object mocks
@@ -16,13 +16,7 @@ import type {
   Manufacturer,
   SessionRole,
 } from "@/lib/core/types";
-import type {
-  NewSessionInput,
-  OtpChallengeInput,
-  OtpChallengeUpdate,
-  PersistedOtpChallenge,
-  PersistedSession,
-} from "@/lib/server/repositories/manufacturers";
+import type { NewSessionInput, PersistedSession } from "@/lib/server/repositories/manufacturers";
 import type { PersistedApiKey } from "@/lib/server/repositories/api-keys";
 
 /**
@@ -44,7 +38,7 @@ export function timingSafeHexEqual(a: string, b: string): boolean {
 /* Auth-facing repository surfaces                                     */
 /* ------------------------------------------------------------------ */
 
-/** Manufacturer/session/OTP persistence surface used by the auth modules. */
+/** Manufacturer/session persistence surface used by the auth modules. */
 export interface AuthManufacturerRepository {
   findByHolderEmail(email: string): Promise<Manufacturer | null>;
   activate(id: string): Promise<Manufacturer>;
@@ -52,10 +46,6 @@ export interface AuthManufacturerRepository {
   findSession(id: string): Promise<PersistedSession | null>;
   touchSession(id: string, expiresAt: string): Promise<boolean>;
   deleteSession(id: string): Promise<void>;
-  upsertOtpChallenge(input: OtpChallengeInput): Promise<PersistedOtpChallenge>;
-  findOtpChallenge(manufacturerId: string): Promise<PersistedOtpChallenge | null>;
-  updateOtpChallenge(id: string, input: OtpChallengeUpdate): Promise<void>;
-  deleteOtpChallenge(manufacturerId: string): Promise<void>;
 }
 
 /** API-key persistence surface used by the API-key auth path. */

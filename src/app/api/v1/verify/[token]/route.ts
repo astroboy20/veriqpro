@@ -24,7 +24,8 @@ import type { VerifyResult } from "@/lib/core/types";
 import { withApi, parseParams, parseQuery } from "@/lib/server/api/with-api";
 import { createRepositories } from "@/lib/server/repositories";
 import { createSupabaseServerClient } from "@/lib/server/supabase/server";
-import { readSessionCookie } from "@/lib/server/auth/session";
+import { getSessionFromRequest } from "@/lib/server/auth/session";
+import { SupabaseProductImageStorage } from "@/lib/server/storage/product-images";
 import { runRewardEngine } from "@/lib/server/reward-engine";
 import { runAlertEngine } from "@/lib/server/alert-engine";
 
@@ -41,6 +42,10 @@ export const GET = withApi(async (request: Request, context) => {
   const { token: rawToken } = await parseParams(context, paramsSchema);
   const { lat, lng } = parseQuery(request, querySchema);
 
+  // Resolve the optional consumer session up front (never blocks, Req 4.6)
+  // so every recorded scan — malformed tokens included — is attributed.
+  const consumerId = await resolveConsumerId(request.headers.get("cookie"));
+
   // Decode the QR token — returns null for any malformed input.
   const decoded = decodeToken(rawToken);
   if (!decoded) {
@@ -50,7 +55,7 @@ export const GET = withApi(async (request: Request, context) => {
       serial,
       codeId: null,
       valid: false,
-      consumerId: null,
+      consumerId,
       lat,
       lng,
       request,
@@ -60,10 +65,6 @@ export const GET = withApi(async (request: Request, context) => {
 
   const { payload, sig } = decoded;
   const { serial } = payload;
-
-  // Resolve the anonymous consumer session (optional — never blocks).
-  const cookieHeader = request.headers.get("cookie");
-  const consumerId = await resolveConsumerId(cookieHeader);
 
   // Create a service-role repository set (public endpoint, no ownership scope needed).
   const db = createSupabaseServerClient({});
@@ -111,6 +112,7 @@ export const GET = withApi(async (request: Request, context) => {
       lng,
       request,
     });
+    await evaluateAlert(repositories, serial, code.productLineId, productLine.counterfeitThreshold);
     return invalidResult("INVALID_SIGNATURE");
   }
 
@@ -128,6 +130,9 @@ export const GET = withApi(async (request: Request, context) => {
       lng,
       request,
     });
+    // Counterfeit bursts are exactly the invalid-signature scans — evaluate
+    // the alert threshold here too, not only on the valid path (Req 6.5).
+    await evaluateAlert(repositories, serial, code.productLineId, productLine.counterfeitThreshold);
     return invalidResult("INVALID_SIGNATURE");
   }
 
@@ -143,17 +148,7 @@ export const GET = withApi(async (request: Request, context) => {
   });
 
   // Run alert engine (threshold check for this serial in trailing 24 h).
-  // Errors must not surface to the consumer — catch and continue (non-fatal).
-  try {
-    await runAlertEngine({
-      codeSerial: serial,
-      productLineId: code.productLineId,
-      counterfeitThreshold: productLine.counterfeitThreshold,
-      repositories,
-    });
-  } catch (err) {
-    console.error("[verify] Alert engine failed for serial:", serial, err);
-  }
+  await evaluateAlert(repositories, serial, code.productLineId, productLine.counterfeitThreshold);
 
   // Run reward engine (award points when consumer session is present).
   // Errors must not block the verification result.
@@ -171,14 +166,16 @@ export const GET = withApi(async (request: Request, context) => {
     rewardResult = null;
   }
 
-  // Build the client-safe product response (no key material).
+  // Build the client-safe product response (no key material). Storage-backed
+  // images are rewritten to signed URLs; external URLs pass through.
+  const imageUrl = await signedProductImage(db, productLine.imageUrl);
   const result: VerifyResult = {
     valid: true,
     product: {
       productLineId: code.productLineId,
       name: productLine.name,
       unitSize: productLine.unitSize,
-      imageUrl: productLine.imageUrl,
+      imageUrl,
       batch: code.batch,
       manufacturedOn: code.manufacturedOn,
       expiresOn: code.expiresOn,
@@ -281,29 +278,56 @@ function extractGeoLabels(request: Request): { city: string | null; country: str
 }
 
 /**
- * Resolve the anonymous consumer id from the session cookie, if present.
+ * Resolve the optional consumer id from the session cookie, if present.
  * Returns null for unauthenticated/anonymous requests (not an error, Req 4.6).
+ * Goes through `getSessionFromRequest` so expiry is enforced and the 24h
+ * sliding window is refreshed, exactly like the guarded endpoints.
  */
 async function resolveConsumerId(
   cookieHeader: string | null | undefined,
 ): Promise<string | null> {
   if (!cookieHeader) return null;
   try {
-    const sessionId = readSessionCookie(cookieHeader);
-    if (!sessionId) return null;
-
     const db = createSupabaseServerClient({});
     const repositories = createRepositories(db);
-    const session = await repositories.manufacturers.findSession(sessionId);
-    if (!session || !session.consumerId) return null;
-
-    // Check expiry.
-    if (new Date(session.expiresAt).getTime() <= Date.now()) {
-      return null;
-    }
-    return session.consumerId;
+    const lookup = await getSessionFromRequest(
+      cookieHeader,
+      repositories as unknown as Parameters<typeof getSessionFromRequest>[1],
+    );
+    return lookup?.session.consumerId ?? null;
   } catch {
     return null;
+  }
+}
+
+/** Evaluate the counterfeit-alert threshold; failures never block the result. */
+async function evaluateAlert(
+  repositories: ReturnType<typeof createRepositories>,
+  serial: string,
+  productLineId: string,
+  counterfeitThreshold: number,
+): Promise<void> {
+  try {
+    await runAlertEngine({
+      codeSerial: serial,
+      productLineId,
+      counterfeitThreshold,
+      repositories,
+    });
+  } catch (err) {
+    console.error("[verify] Alert engine failed for serial:", serial, err);
+  }
+}
+
+/** Rewrite a storage-backed image path to a signed URL (best-effort). */
+async function signedProductImage(
+  db: ReturnType<typeof createSupabaseServerClient>,
+  imageUrl: string,
+): Promise<string> {
+  try {
+    return await new SupabaseProductImageStorage(db).signedUrl(imageUrl);
+  } catch {
+    return imageUrl;
   }
 }
 

@@ -1,7 +1,7 @@
 /**
  * authApi — `/api/v1/auth/*` endpoints.
  *
- * Mutations: register, verifyOtp, resendOtp, login, logout.
+ * Mutations: register (immediate activation + session), login, logout.
  * Query: getSession (session cookie read).
  * Tags: `Session`, `Manufacturer` — the session/manufacturer caches refresh
  * after every auth mutation so guarded screens re-read auth state.
@@ -13,10 +13,7 @@ import type {
   LoginRequest,
   RegisterRequest,
   RegisterResponse,
-  ResendOtpRequest,
-  ResendOtpResponse,
   SessionInfo,
-  VerifyOtpRequest,
 } from "@/lib/core/types";
 import { baseQuery } from "./base";
 
@@ -29,16 +26,12 @@ export const authApi = createApi({
       query: (body) => ({ url: "/auth/register", method: "POST", body }),
       invalidatesTags: ["Session", "Manufacturer"],
     }),
-    verifyOtp: builder.mutation<AuthSuccess, VerifyOtpRequest>({
-      query: (body) => ({ url: "/auth/verify-otp", method: "POST", body }),
-      invalidatesTags: ["Session", "Manufacturer"],
-    }),
-    resendOtp: builder.mutation<ResendOtpResponse, ResendOtpRequest>({
-      query: (body) => ({ url: "/auth/resend-otp", method: "POST", body }),
-      invalidatesTags: ["Session", "Manufacturer"],
-    }),
     login: builder.mutation<AuthSuccess, LoginRequest>({
       query: (body) => ({ url: "/auth/login", method: "POST", body }),
+      invalidatesTags: ["Session", "Manufacturer"],
+    }),
+    updateProfile: builder.mutation<AuthSuccess, { logoUrl: string | null }>({
+      query: (body) => ({ url: "/auth/profile", method: "PATCH", body }),
       invalidatesTags: ["Session", "Manufacturer"],
     }),
     logout: builder.mutation<void, void>({
@@ -54,9 +47,8 @@ export const authApi = createApi({
 
 export const {
   useRegisterMutation,
-  useVerifyOtpMutation,
-  useResendOtpMutation,
   useLoginMutation,
   useLogoutMutation,
+  useUpdateProfileMutation,
   useGetSessionQuery,
 } = authApi;

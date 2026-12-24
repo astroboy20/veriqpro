@@ -3,6 +3,10 @@ import { ArrowLeft, ArrowUp } from "lucide-react";
 import React, { ChangeEvent, useMemo, useState } from "react";
 import { InputContainer } from "../../components/input-container";
 import { Button } from "@/components/ui/button";
+import { ErrorBanner } from "@/components/ui/error-banner";
+import { Spinner } from "@/components/ui/spinner";
+import { useRegisterMutation, useUpdateProfileMutation } from "@/store/api/auth";
+import { useUploadProductImageMutation } from "@/store/api/product-lines";
 import { useRouter } from "next/navigation";
 
 const COUNTRIES = [
@@ -37,6 +41,10 @@ function passwordIssues(pw: string): string[] {
 
 const Register = () => {
   const router = useRouter();
+  const [register, { isLoading: isRegistering, error: registerError }] =
+    useRegisterMutation();
+  const [uploadProductImage] = useUploadProductImageMutation();
+  const [updateProfile] = useUpdateProfileMutation();
 
   const [form, setForm] = useState({
     holderName: "",
@@ -55,6 +63,7 @@ const Register = () => {
   });
 
   const [logoName, setLogoName] = useState<string | null>(null);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
   const [step, setStep] = useState<1 | 2>(1);
 
   const passwordProblems = useMemo(
@@ -93,13 +102,50 @@ const Register = () => {
   const handleLogo = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     setLogoName(file ? file.name : null);
+    setLogoFile(file ?? null);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!stepTwoComplete) return;
-    // TODO: replace with real authApi.register dispatch (task 6 wiring)
-    router.push("/otp");
+    try {
+      await register({
+        holderName: form.holderName.trim(),
+        holderEmail: form.holderEmail.trim(),
+        password: form.password,
+        companyName: form.companyName.trim(),
+        companyEmail: form.companyEmail.trim(),
+        address: form.address.trim(),
+        city: form.city.trim(),
+        country: form.country,
+        industryType: form.industryType.trim(),
+        companySize: form.companySize,
+        yearEstablished: Number(form.yearEstablished),
+        website: form.website.trim() || null,
+        description: form.description.trim() || null,
+        logoUrl: null,
+      }).unwrap();
+      // The logo upload endpoint needs an authenticated session, which the
+      // register response has just established: upload now, then persist the
+      // storage path on the manufacturer profile. A logo failure must not
+      // block entry — the account exists either way.
+      if (logoFile) {
+        try {
+          const uploaded = await uploadProductImage({
+            file: logoFile,
+            target: "logo",
+          }).unwrap();
+          await updateProfile({ logoUrl: uploaded.storagePath }).unwrap();
+        } catch {
+          // Logo stays unset; the manufacturer can re-upload later.
+        }
+      }
+      // Registration activates the account and establishes the session in
+      // one step — go straight to the dashboard.
+      router.push("/dashboard");
+    } catch {
+      // failure surfaced via registerError below
+    }
   };
 
   return (
@@ -134,6 +180,7 @@ const Register = () => {
           </div>
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+            {registerError && <ErrorBanner error={registerError} />}
             {step === 1 && (
               <div className="flex flex-col gap-6">
                 <InputContainer
@@ -299,10 +346,17 @@ const Register = () => {
                   <Button
                     type="submit"
                     variant="brand"
-                    disabled={!stepTwoComplete}
+                    disabled={!stepTwoComplete || isRegistering}
                     className="h-[55px] w-full rounded-full text-lg font-medium"
                   >
-                    Confirm Registration
+                    {isRegistering ? (
+                      <span className="flex items-center justify-center gap-2">
+                        <Spinner size="sm" label="Creating account" />
+                        Creating account…
+                      </span>
+                    ) : (
+                      "Confirm Registration"
+                    )}
                   </Button>
                 </div>
               </div>

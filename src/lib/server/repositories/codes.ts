@@ -10,7 +10,7 @@
  */
 
 import type { Code, CodeDto } from "@/lib/core/types";
-import { canonicalize } from "@/lib/core/qr-payload";
+import { canonicalize, encodePayload, type QrPayload } from "@/lib/core/qr-payload";
 import { signPayload } from "@/lib/core/crypto-sign";
 import { serialCollision, validationError } from "@/lib/core/errors";
 import { generateSerial } from "@/lib/core/tokens";import {
@@ -205,7 +205,7 @@ export class CodeRepository {
 
     const { data, count, error } = await this.db
       .from("codes")
-      .select("id, product_line_id, manufacturer_id, serial, batch, manufactured_on, expires_on, key_version, created_at", { count: "exact" })
+      .select("id, product_line_id, manufacturer_id, serial, batch, manufactured_on, expires_on, payload_canonical, signature, key_version, created_at", { count: "exact" })
       .eq("product_line_id", query.productLineId)
       .eq("manufacturer_id", query.manufacturerId)
       .order("created_at", { ascending: false })
@@ -215,6 +215,20 @@ export class CodeRepository {
     const codes = rows
       .filter((row) => String(row.manufacturer_id) === query.manufacturerId)
       .map((row) => {
+        // Rebuild the QR-facing token from the stored canonical payload +
+        // signature (stripped from the DTO below) so listed codes render
+        // scannable QRs, not bare serials. Parsing the stored canonical —
+        // not the DB timestamps — keeps the embedded payload byte-identical
+        // to the signed original.
+        let token: string | undefined;
+        try {
+          token = encodePayload(
+            JSON.parse(String(row.payload_canonical)) as QrPayload,
+            String(row.signature),
+          );
+        } catch {
+          token = undefined;
+        }
         const { manufacturer_id: _m, ...rest } = dtoRow(row);
         return {
           id: String(rest.id),
@@ -225,6 +239,7 @@ export class CodeRepository {
           expiresOn: toIso(rest.expires_on),
           keyVersion: numberOrThrow(rest.key_version, "key_version"),
           createdAt: toIso(rest.created_at),
+          token,
         } as CodeDto;
       });
     return { codes, total: count ?? rows.length };

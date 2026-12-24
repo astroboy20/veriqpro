@@ -35,11 +35,10 @@ $$;
 
 -- ------------------------------------------------------------------
 -- Row Level Security enablement (all manufacturer-scoped tables plus
--- sessions and otp_challenges)
+-- sessions)
 -- ------------------------------------------------------------------
 
 alter table public.manufacturers   enable row level security;
-alter table public.otp_challenges  enable row level security;
 alter table public.sessions         enable row level security;
 alter table public.product_lines    enable row level security;
 alter table public.product_line_key_history enable row level security;
@@ -66,11 +65,6 @@ create policy manufacturers_self_update on public.manufacturers
 -- INSERT/DELETE stay service-role only: registration inserts and account
 -- deletion are server flows; password_hash is additionally protected by the
 -- column-level grants below (anon/authenticated never receive it).
-
-create policy otp_challenges_owner_all on public.otp_challenges
-  for all
-  using (manufacturer_id = public.app_manufacturer_id())
-  with check (manufacturer_id = public.app_manufacturer_id());
 
 create policy sessions_owner_all on public.sessions
   for all
@@ -162,7 +156,6 @@ create policy recycling_centres_read_all on public.recycling_centres
 -- ------------------------------------------------------------------
 
 alter table public.manufacturers          force row level security;
-alter table public.otp_challenges         force row level security;
 alter table public.sessions               force row level security;
 alter table public.product_lines          force row level security;
 alter table public.product_line_key_history force row level security;
@@ -320,7 +313,7 @@ revoke all on all tables in schema public from anon, authenticated;
 -- …then grant only what public flows genuinely need.
 grant select on public.recycling_centres to anon, authenticated;
 
--- otp_challenges / api_keys / product_line_key_history: no grants at all for
+-- api_keys / product_line_key_history: no grants at all for
 -- anon/authenticated (service-role only). manufacturers.password_hash and
 -- product_lines.encryption_key are additionally protected by column-level
 -- grants (they are simply absent from the granted column lists):

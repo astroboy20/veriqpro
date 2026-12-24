@@ -3,7 +3,8 @@
 /**
  * ConsumerRegisterContainer — consumer registration form.
  *
- * Minimal form: email input, optional display name.
+ * Minimal form: email + password (manufacturer-strength policy), optional
+ * display name.
  * On success redirects to /profile?tierChanged=false.
  * Shows an ErrorBanner on failure (e.g. duplicate email).
  *
@@ -17,16 +18,31 @@ import { useConsumerRegisterMutation } from "@/store/api/consumer-auth";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import type { ApiClientError } from "@/store/api/base";
 
+/** Client-side mirror of the server password policy (Req 1.7). */
+function passwordIssues(pw: string): string[] {
+  const issues: string[] = [];
+  if (pw.length < 8) issues.push("at least 8 characters");
+  if (!/[A-Z]/.test(pw)) issues.push("an uppercase letter");
+  if (!/[a-z]/.test(pw)) issues.push("a lowercase letter");
+  if (!/\d/.test(pw)) issues.push("a digit");
+  if (!/[^A-Za-z0-9]/.test(pw)) issues.push("a special character");
+  return issues;
+}
+
 export function ConsumerRegisterContainer() {
   const router = useRouter();
   const [consumerRegister, { isLoading }] = useConsumerRegisterMutation();
 
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [clientError, setClientError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<ApiClientError | null>(null);
 
-  const isValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const passwordProblems = passwordIssues(password);
+  const isValid =
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) &&
+    passwordProblems.length === 0;
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -38,8 +54,9 @@ export function ConsumerRegisterContainer() {
       return;
     }
 
-    const body: { email: string; displayName?: string } = {
+    const body: { email: string; password: string; displayName?: string } = {
       email: email.trim(),
+      password,
     };
     const trimmedName = displayName.trim();
     if (trimmedName.length > 0) {
@@ -96,6 +113,41 @@ export function ConsumerRegisterContainer() {
         />
       </div>
 
+      {/* Password */}
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="password" className="text-sm font-medium text-foreground">
+          Password <span aria-hidden="true" className="text-destructive">*</span>
+        </label>
+        <input
+          id="password"
+          type="password"
+          name="password"
+          autoComplete="new-password"
+          required
+          placeholder="****************"
+          value={password}
+          onChange={(e: ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
+          className="w-full rounded-xl border border-input bg-background px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+          disabled={isLoading}
+        />
+        <p aria-live="polite" className="text-sm">
+          {password.length === 0 ? (
+            <span className="text-muted-foreground">
+              At least 8 characters with uppercase, lowercase, a digit and a
+              special character.
+            </span>
+          ) : passwordProblems.length > 0 ? (
+            <span className="text-destructive" role="alert">
+              Password needs {passwordProblems.join(", ")}.
+            </span>
+          ) : (
+            <span className="text-emerald-600">
+              Password meets all requirements.
+            </span>
+          )}
+        </p>
+      </div>
+
       {/* Display name (optional) */}
       <div className="flex flex-col gap-1.5">
         <label htmlFor="displayName" className="text-sm font-medium text-foreground">
@@ -129,10 +181,10 @@ export function ConsumerRegisterContainer() {
       <p className="text-center text-sm text-muted-foreground">
         Already have an account?{" "}
         <Link
-          href="/scan"
+          href="/consumer-login"
           className="font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Back to scan
+          Log in
         </Link>
       </p>
     </form>

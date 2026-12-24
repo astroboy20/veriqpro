@@ -66,7 +66,11 @@ interface StepTwoProps {
 const StepTwo = ({ code, router }: StepTwoProps) => {
   const qrContainerRef = useRef<HTMLDivElement>(null);
 
-  const qrValue = code.token ?? code.serial;
+  // Encode the public verify URL so any phone camera can open the result
+  // page directly; bare tokens only work through the in-app scanner.
+  const qrValue = code.token
+    ? `${window.location.origin}/verify/${encodeURIComponent(code.token)}`
+    : code.serial;
   const displaySerial =
     code.serial.length > 12 ? `${code.serial.slice(0, 12)}…` : code.serial;
   const filename = `vqp-${code.serial.slice(0, 8)}.png`;

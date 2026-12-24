@@ -11,6 +11,7 @@
  */
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useVerifyScan } from "@/store/api/verify";
 import { QueryState } from "@/components/ui/query-state";
 import type { VerifyResult, Tier } from "@/lib/core/types";
@@ -199,6 +200,15 @@ function ValidProductCard({ result, token }: { result: VerifyResult; token: stri
           >
             Sign up free
           </Link>
+          <p className="mt-3 text-sm text-muted-foreground">
+            Already have an account?{" "}
+            <Link
+              href="/consumer-login"
+              className="font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Log in
+            </Link>
+          </p>
         </div>
       )}
     </div>
@@ -210,11 +220,52 @@ function ValidProductCard({ result, token }: { result: VerifyResult; token: stri
 /* ------------------------------------------------------------------ */
 
 export function VerifyResultIsland({ token }: { token: string }) {
-  const { data, isLoading, isError, error, refetch } = useVerifyScan(token);
+  // Best-effort browser geo/country labels fall back to CDN headers; capture
+  // coordinates (capped wait) so the analytics geo list has data even without
+  // a CDN. Denied/unavailable proceeds straight to verification.
+  const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(null);
+  const [geoReady, setGeoReady] = useState(false);
+
+  useEffect(() => {
+    let settled = false;
+    const settle = (coords: { lat: number; lng: number } | null) => {
+      if (settled) return;
+      settled = true;
+      if (coords) setGeo(coords);
+      setGeoReady(true);
+    };
+
+    if (!("geolocation" in navigator)) {
+      settle(null);
+      return;
+    }
+    const fallback = window.setTimeout(() => settle(null), 1800);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        window.clearTimeout(fallback);
+        settle({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      },
+      () => {
+        window.clearTimeout(fallback);
+        settle(null);
+      },
+      { timeout: 1500, maximumAge: 60_000 },
+    );
+    return () => {
+      settled = true;
+      window.clearTimeout(fallback);
+    };
+  }, []);
+
+  const { data, isLoading, isError, error, refetch } = useVerifyScan(
+    token,
+    geo ?? undefined,
+    !geoReady,
+  );
 
   return (
     <QueryState
-      isLoading={isLoading}
+      isLoading={isLoading || !geoReady}
       isError={isError}
       error={error}
       onRetry={refetch}

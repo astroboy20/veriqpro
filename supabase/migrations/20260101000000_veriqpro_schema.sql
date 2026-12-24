@@ -32,17 +32,6 @@ create table public.manufacturers (
   created_at       timestamptz not null default now()
 );
 
--- otp_challenges: hashed OTP with expiry, attempts and resend cooldown
-create table public.otp_challenges (
-  id                     text primary key,
-  manufacturer_id        text not null unique references public.manufacturers(id) on delete cascade,
-  code_hash              text not null,
-  expires_at             timestamptz not null,
-  attempts               int not null default 0 check (attempts >= 0),
-  resend_cooldown_until  timestamptz,
-  created_at             timestamptz not null default now()
-);
-
 -- consumers: reward account, optionally anonymous until registration.
 -- points_total caches ledger_total_for_consumer(id); reached_at is the
 -- leaderboard tie-breaker (earlier attainment wins).

@@ -12,7 +12,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   useCreateProductLineMutation,
@@ -65,10 +64,15 @@ const StepTwo = () => {
       setUploadPath(uploaded.storagePath);
       return uploaded;
     } catch (uploadFailure) {
-      const typed = uploadFailure as { data?: { code?: string; message?: string } };
+      // RTK errors arrive flat ({code, message}) after baseQuery normalization.
+      const typed = uploadFailure as {
+        code?: string;
+        message?: string;
+        data?: { code?: string; message?: string };
+      };
       setFailure({
-        code: typed?.data?.code ?? "UPLOAD_REJECTED",
-        message: typed?.data?.message ?? "That file could not be uploaded.",
+        code: typed.code ?? typed.data?.code ?? "UPLOAD_REJECTED",
+        message: typed.message ?? typed.data?.message ?? "That file could not be uploaded.",
       });
       return null;
     }
@@ -98,10 +102,14 @@ const StepTwo = () => {
       setPreviewUrl(null);
       setUploadPath("");
     } catch (createFailure) {
-      const typed = createFailure as { data?: { code?: string; message?: string } };
+      const typed = createFailure as {
+        code?: string;
+        message?: string;
+        data?: { code?: string; message?: string };
+      };
       setFailure({
-        code: typed?.data?.code ?? "UNKNOWN_ERROR",
-        message: typed?.data?.message ?? "The product line could not be created.",
+        code: typed.code ?? typed.data?.code ?? "UNKNOWN_ERROR",
+        message: typed.message ?? typed.data?.message ?? "The product line could not be created.",
       });
     }
   };
@@ -185,7 +193,6 @@ const StepTwo = () => {
         </div>
         <div className="w-full">
           <Dialog open={created} onOpenChange={setCreated}>
-            <DialogTrigger asChild>
               <Button
                 onClick={handleSave}
                 disabled={isUploading || isCreating}
@@ -199,7 +206,6 @@ const StepTwo = () => {
                   "Add"
                 )}
               </Button>
-            </DialogTrigger>
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Product line added</DialogTitle>

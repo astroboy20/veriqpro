@@ -50,7 +50,8 @@ function applySecurityHeaders(response: NextResponse, nonce: string): NextRespon
       `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${
         isProduction ? "" : " 'unsafe-eval'"
       }`,
-      "img-src 'self' data: blob:",
+      // Product images are served from Supabase Storage signed URLs.
+      "img-src 'self' data: blob: https://*.supabase.co",
       "font-src 'self' data:",
       `connect-src 'self'${isProduction ? "" : " ws: http://localhost:*"}`,
       "worker-src 'self' blob:",

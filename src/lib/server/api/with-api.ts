@@ -5,7 +5,7 @@
  * Every `/api/v1` route handler wraps its logic in `withApi`:
  * - thrown `ApiError` values serialize as `{ error: { code, message } }`
  *   with the documented HTTP status; `retryAfterSeconds` becomes the
- *   `Retry-After` response header (rate limits, OTP cooldowns);
+ *   `Retry-After` response header (rate limits);
  * - Supabase/PostgREST-shaped errors and other thrown values translate
  *   through the shared Postgres translation (`23505` -> domain conflicts,
  *   `23514` -> VALIDATION_ERROR, the rest -> generic 500 copy with

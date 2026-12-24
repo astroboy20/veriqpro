@@ -15,6 +15,13 @@ import { useAnalyticsQuery } from "@/store/api/analytics";
 import { useLogoutMutation } from "@/store/api/auth";
 import { QueryState } from "@/components/ui/query-state";
 import { analyticsApi } from "@/store/api/analytics";
+import { apiKeysApi } from "@/store/api/api-keys";
+import { authApi } from "@/store/api/auth";
+import { codesApi } from "@/store/api/codes";
+import { consumerAuthApi } from "@/store/api/consumer-auth";
+import { productLinesApi } from "@/store/api/product-lines";
+import { rewardsApi } from "@/store/api/rewards";
+import { verifyApi } from "@/store/api/verify";
 import { useAppDispatch } from "@/store/index";
 
 const dashboardItems = [
@@ -110,7 +117,20 @@ function LogoutButton() {
     } catch {
       // ignore logout errors — navigate away regardless
     }
-    dispatch(analyticsApi.util.resetApiState());
+    // Clear every slice cache so no manufacturer/consumer data survives
+    // logout on a shared browser.
+    for (const api of [
+      analyticsApi,
+      apiKeysApi,
+      authApi,
+      codesApi,
+      consumerAuthApi,
+      productLinesApi,
+      rewardsApi,
+      verifyApi,
+    ]) {
+      dispatch(api.util.resetApiState());
+    }
     router.push("/login");
   };
 

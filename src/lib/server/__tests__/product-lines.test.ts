@@ -35,6 +35,9 @@ import {
 
 const NOW = "2026-01-01T00:00:00.000Z";
 
+/** App Router context for handlers that take no path params. */
+const NO_PARAMS = { params: Promise.resolve({}) };
+
 function makeLine(overrides: Partial<ProductLine> = {}): ProductLine {
   return {
     id: "01JLINE0000000000000000000",
@@ -53,7 +56,7 @@ function makeLine(overrides: Partial<ProductLine> = {}): ProductLine {
 
 function makeContext(
   overrides: Partial<ManufacturerRequestContext> = {},
-): ManufacturerRequestContext {
+) {
   const lines = new Map<string, ProductLine>();
   const history: ProductLineKeyHistory[] = [];
   const codeCounts = new Map<string, number>();
@@ -241,7 +244,7 @@ describe("product-line endpoints", () => {
     const handler = createListProductLinesRoute({
       authenticate: async () => env.context,
     });
-    const response = await handler(jsonRequest(null, "GET"), {});
+    const response = await handler(jsonRequest(null, "GET"), NO_PARAMS);
     expect(response.status).toBe(200);
     const payload = (await bodyOf(response)) as {
       data: Array<Record<string, unknown>>;
@@ -262,7 +265,7 @@ describe("product-line endpoints", () => {
     });
     const response = await handler(
       jsonRequest({ name: "Only Name" }),
-      {},
+      NO_PARAMS,
     );
     expect(response.status).toBe(ERROR_STATUS.VALIDATION_ERROR);
     const payload = (await bodyOf(response)) as {
@@ -284,7 +287,7 @@ describe("product-line endpoints", () => {
         unitSize: "50cl",
         imageUrl: "product-images:01JMFR/products/abc.png",
       }),
-      {},
+      NO_PARAMS,
     );
     expect(response.status).toBe(201);
     const payload = (await bodyOf(response)) as {
@@ -311,7 +314,7 @@ describe("product-line endpoints", () => {
         unitSize: "60cl",
         imageUrl: "product-images:01JMFR/products/zzz.png",
       }),
-      {},
+      NO_PARAMS,
     );
     expect(response.status).toBe(ERROR_STATUS.PRODUCT_LINE_DUPLICATE_NAME);
     const payload = (await bodyOf(response)) as {
@@ -531,7 +534,7 @@ describe("product-image upload route", () => {
         body: JSON.stringify({ file: "nope" }),
         headers: { "content-type": "application/json" },
       }),
-      {},
+      NO_PARAMS,
     );
     expect(response.status).toBe(ERROR_STATUS.UPLOAD_REJECTED);
     const payload = (await bodyOf(response)) as {
@@ -547,7 +550,7 @@ describe("product-image upload route", () => {
     });
     const response = await handler(
       multipartRequest(pngFile(16, "application/octet-stream")),
-      {},
+      NO_PARAMS,
     );
     expect(response.status).toBe(ERROR_STATUS.UPLOAD_REJECTED);
     expect((await bodyOf(response)) as unknown).toMatchObject({
@@ -562,7 +565,7 @@ describe("product-image upload route", () => {
     });
     const response = await handler(
       multipartRequest(pngFile(MAX_PRODUCT_IMAGE_BYTES + 1)),
-      {},
+      NO_PARAMS,
     );
     expect(response.status).toBe(ERROR_STATUS.UPLOAD_REJECTED);
   });
@@ -572,7 +575,7 @@ describe("product-image upload route", () => {
     const handler = createUploadProductImageRoute({
       authenticate: async () => env.context,
     });
-    const response = await handler(multipartRequest(pngFile(0)), {});
+    const response = await handler(multipartRequest(pngFile(0)), NO_PARAMS);
     expect(response.status).toBe(ERROR_STATUS.UPLOAD_REJECTED);
   });
 
@@ -583,7 +586,7 @@ describe("product-image upload route", () => {
     });
     const response = await handler(
       multipartRequest(pngFile(2048), "image"),
-      {},
+      NO_PARAMS,
     );
     expect(response.status).toBe(201);
     const payload = (await bodyOf(response)) as {
@@ -604,7 +607,7 @@ describe("product-image upload route", () => {
     const handler = createUploadProductImageRoute({
       authenticate: async () => env.context,
     });
-    const response = await handler(multipartRequest(pngFile(32), "logo"), {});
+    const response = await handler(multipartRequest(pngFile(32), "logo"), NO_PARAMS);
     expect(response.status).toBe(201);
     const payload = (await bodyOf(response)) as {
       data: Record<string, unknown>;

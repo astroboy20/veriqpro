@@ -284,7 +284,7 @@ export interface SessionInfo {
   consumer?: Consumer;
 }
 
-/** Login / OTP-verify success payload. */
+/** Login / registration success payload. */
 export type AuthSuccess = SessionInfo;
 
 /* ------------------------------------------------------------------ */
@@ -339,25 +339,9 @@ export interface RegisterRequest {
   logoUrl?: string | null;
 }
 
-/** Registration acknowledgement: account created, awaiting OTP. */
-export interface RegisterResponse {
+/** Registration success payload: account active and session established. */
+export interface RegisterResponse extends SessionInfo {
   manufacturerId: ULID;
-  status: ManufacturerStatus;
-}
-
-export interface VerifyOtpRequest {
-  holderEmail: string;
-  otp: string;
-}
-
-export interface ResendOtpRequest {
-  holderEmail: string;
-}
-
-/** Resend acknowledgement with the active cooldown, for disabled resend UI. */
-export interface ResendOtpResponse {
-  resent: boolean;
-  cooldownSeconds?: number;
 }
 
 export interface LoginRequest {

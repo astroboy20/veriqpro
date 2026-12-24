@@ -33,6 +33,8 @@ export interface AwardResult {
   tierProgress: TierProgress;
   tierChanged: boolean;
   oldTier: Tier;
+  /** True when the award was suppressed by the 24h duplicate window. */
+  duplicateWindow: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -97,6 +99,7 @@ export async function awardPoints(
       tierProgress: tierProgress(totalBefore),
       tierChanged: false,
       oldTier,
+      duplicateWindow: true,
     };
   }
 
@@ -140,6 +143,7 @@ export async function awardPoints(
     tierProgress: tierProgress(totalAfter),
     tierChanged: changed,
     oldTier,
+    duplicateWindow: false,
   };
 }
 

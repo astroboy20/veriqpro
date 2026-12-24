@@ -8,10 +8,11 @@
 
 import { createSupabaseServerClient } from "@/lib/server/supabase/server";
 import { createRepositories } from "@/lib/server/repositories";
+import { withApi } from "@/lib/server/api/with-api";
 
 export const runtime = "nodejs";
 
-export async function GET(): Promise<Response> {
+export const GET = withApi(async (): Promise<Response> => {
   const db = createSupabaseServerClient();
   const repos = createRepositories(db);
 
@@ -31,4 +32,4 @@ export async function GET(): Promise<Response> {
       "cache-control": "public, max-age=60, stale-while-revalidate=120",
     },
   });
-}
+});

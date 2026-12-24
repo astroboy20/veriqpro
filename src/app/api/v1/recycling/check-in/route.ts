@@ -14,7 +14,8 @@
 
 import { z } from "zod";
 
-import { decodeToken } from "@/lib/core/qr-payload";
+import { canonicalize, decodeToken } from "@/lib/core/qr-payload";
+import { verifySignature } from "@/lib/core/crypto-sign";
 import { haversineKm, isWithinRadius, truncateGeo } from "@/lib/core/geo";
 import { validationError, ApiError } from "@/lib/core/errors";
 import { withApi, parseJsonBody } from "@/lib/server/api/with-api";
@@ -63,11 +64,31 @@ export const POST = withApi(async (request: Request): Promise<RecyclingCheckInRe
   if (!decoded) {
     throw validationError("Invalid QR token.");
   }
-  const { payload } = decoded;
+  const { payload, sig } = decoded;
   const { productId, serial } = payload;
 
+  // Authenticate the token itself (same path as /verify): the serial must
+  // exist and the HMAC signature must verify under the line's key for the
+  // code's key_version. A structurally valid but unsigned/forged payload
+  // earns nothing.
+  const code = await repositories.codes.findBySerial(serial);
+  if (!code || code.productLineId !== productId) {
+    throw validationError("This QR code could not be verified.");
+  }
+  const signingLine = await loadProductLine(db, code.productLineId);
+  const signingKey = signingLine
+    ? await resolveSigningKey(db, signingLine, code.keyVersion)
+    : null;
+  if (
+    !signingLine ||
+    !signingKey ||
+    !verifySignature(canonicalize(payload), sig, signingKey)
+  ) {
+    throw validationError("This QR code could not be verified.");
+  }
+
   // Load the product line and check recycling_enabled (Req 7.6).
-  const productLine = await loadProductLine(db, productId);
+  const productLine = signingLine;
   if (!productLine) {
     throw validationError("Product not found.");
   }
@@ -133,8 +154,9 @@ export const POST = withApi(async (request: Request): Promise<RecyclingCheckInRe
     tier: award.tier,
     progress: award.tierProgress,
     tierChanged: award.tierChanged,
-    duplicateWindow: false,
-    recyclingBonus: recyclingEligible,
+    duplicateWindow: award.duplicateWindow,
+    // Bonus is only "earned" when points were actually awarded this check-in.
+    recyclingBonus: recyclingEligible && award.pointsAwarded > 0,
     nearestCentreKm: nearestCentreKm === null ? null : Number(nearestCentreKm.toFixed(3)),
   };
 });
@@ -147,11 +169,17 @@ export const POST = withApi(async (request: Request): Promise<RecyclingCheckInRe
 async function loadProductLine(
   db: ReturnType<typeof createSupabaseServerClient>,
   productLineId: string,
-): Promise<{ id: string; name: string; recyclingEnabled: boolean } | null> {
+): Promise<{
+  id: string;
+  name: string;
+  recyclingEnabled: boolean;
+  encryptionKey: string;
+  keyVersion: number;
+} | null> {
   try {
     const { data, error } = await db
       .from("product_lines")
-      .select("id, name, recycling_enabled")
+      .select("id, name, recycling_enabled, encryption_key, key_version")
       .eq("id", productLineId)
       .is("deleted_at", null)
       .maybeSingle();
@@ -161,7 +189,33 @@ async function loadProductLine(
       id: String(row.id),
       name: String(row.name),
       recyclingEnabled: Boolean(row.recycling_enabled),
+      encryptionKey: String(row.encryption_key),
+      keyVersion: Number(row.key_version),
     };
+  } catch {
+    return null;
+  }
+}
+
+/** Resolve the signing key for a code's key_version (active key preferred,
+ *  `product_line_key_history` fallback after rotation) — mirrors /verify. */
+async function resolveSigningKey(
+  db: ReturnType<typeof createSupabaseServerClient>,
+  productLine: { id: string; encryptionKey: string; keyVersion: number },
+  codeKeyVersion: number,
+): Promise<string | null> {
+  if (productLine.keyVersion === codeKeyVersion) {
+    return productLine.encryptionKey;
+  }
+  try {
+    const { data, error } = await db
+      .from("product_line_key_history")
+      .select("encryption_key, key_version")
+      .eq("product_line_id", productLine.id)
+      .eq("key_version", codeKeyVersion)
+      .maybeSingle();
+    if (error || !data) return null;
+    return String((data as Record<string, unknown>).encryption_key);
   } catch {
     return null;
   }

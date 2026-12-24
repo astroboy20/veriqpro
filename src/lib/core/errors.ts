@@ -20,9 +20,6 @@ export type ApiErrorCode =
   | "PRODUCT_LINE_DUPLICATE_NAME"
   | "CONSUMER_EMAIL_CONFLICT"
   | "SERIAL_COLLISION"
-  | "OTP_INVALID"
-  | "OTP_LOCKED_OUT"
-  | "OTP_RESEND_COOLDOWN"
   | "PASSWORD_POLICY"
   | "RATE_LIMITED"
   | "BULK_LIMIT_EXCEEDED"
@@ -39,9 +36,6 @@ export const ERROR_STATUS: Readonly<Record<ApiErrorCode, number>> = {
   PRODUCT_LINE_DUPLICATE_NAME: 409, // Postgres 23505 on product_lines (manufacturer_id, name)
   CONSUMER_EMAIL_CONFLICT: 409, // duplicate email on consumer registration
   SERIAL_COLLISION: 500, // serial regeneration retries exhausted
-  OTP_INVALID: 400, // expired or incorrect OTP
-  OTP_LOCKED_OUT: 429, // attempts exhausted after 5 failures
-  OTP_RESEND_COOLDOWN: 429,
   PASSWORD_POLICY: 422,
   RATE_LIMITED: 429, // carries Retry-After signalling
   BULK_LIMIT_EXCEEDED: 422, // bulk generation above 1,000 codes
@@ -136,20 +130,6 @@ export function serialCollision(
   message = "Could not generate a unique serial token. Please retry.",
 ): ApiError {
   return new ApiError("SERIAL_COLLISION", message);
-}
-
-export function otpInvalid(message = "The OTP entered is invalid or expired."): ApiError {
-  return new ApiError("OTP_INVALID", message);
-}
-
-export function otpLockedOut(
-  message = "Too many attempts. The OTP challenge is locked.",
-): ApiError {
-  return new ApiError("OTP_LOCKED_OUT", message);
-}
-
-export function otpResendCooldown(message = "Please wait before requesting a new OTP."): ApiError {
-  return new ApiError("OTP_RESEND_COOLDOWN", message);
 }
 
 export function passwordPolicy(

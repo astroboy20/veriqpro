@@ -1,11 +1,13 @@
 /**
  * Manufacturer repository (Task 3.4; Requirements 2.3, 8.3, 8.5).
  *
- * Owns the manufacturers + otp_challenges + sessions row mappings. All
- * queries apply explicit identity filters alongside RLS (defence-in-depth);
- * ULIDs are generated here, server-side. Password/OTP hashing stays in the
- * auth layer — repositories persist the caller-supplied hashes only.
+ * Owns the manufacturers + sessions row mappings. All queries apply explicit
+ * identity filters alongside RLS (defence-in-depth); ULIDs are generated
+ * here, server-side. Password hashing stays in the auth layer — the
+ * repository persists the caller-supplied hash only.
  */
+
+import { randomBytes } from "node:crypto";
 
 import type { Manufacturer, SessionRole } from "@/lib/core/types";
 import { validationError } from "@/lib/core/errors";
@@ -19,6 +21,7 @@ import {
   throwOnError,
   toIso,
   translatePostgresError,
+  uniqueViolationOn,
 } from "@/lib/server/repositories/shared";
 
 export interface NewManufacturerInput {
@@ -51,30 +54,6 @@ export interface ManufacturerUpdateInput {
   website?: string | null;
   description?: string | null;
   logoUrl?: string | null;
-}
-
-export interface OtpChallengeInput {
-  manufacturerId: string;
-  codeHash: string;
-  expiresAt: string;
-  resendCooldownUntil?: string | null;
-}
-
-export interface OtpChallengeUpdate {
-  codeHash?: string;
-  expiresAt?: string;
-  attempts?: number;
-  resendCooldownUntil?: string | null;
-}
-
-export interface PersistedOtpChallenge {
-  id: string;
-  manufacturerId: string;
-  codeHash: string;
-  expiresAt: string;
-  attempts: number;
-  resendCooldownUntil: string | null;
-  createdAt: string;
 }
 
 export interface NewSessionInput {
@@ -136,7 +115,7 @@ function manufacturerInsertRow(input: NewManufacturerInput): DbRow {
     website: input.website ?? null,
     description: input.description ?? null,
     logo_url: input.logoUrl ?? null,
-    status: "PENDING",
+    status: "ACTIVE",
   };
 }
 
@@ -158,18 +137,6 @@ function manufacturerUpdateRow(input: ManufacturerUpdateInput): DbRow {
   assign("description", input.description ?? null, input.description !== undefined);
   assign("logo_url", input.logoUrl ?? null, input.logoUrl !== undefined);
   return row;
-}
-
-function rowToOtp(row: DbRow): PersistedOtpChallenge {
-  return {
-    id: String(row.id),
-    manufacturerId: String(row.manufacturer_id),
-    codeHash: String(row.code_hash),
-    expiresAt: toIso(row.expires_at),
-    attempts: numberOrThrow(row.attempts, "attempts"),
-    resendCooldownUntil: textOrNull(row.resend_cooldown_until),
-    createdAt: toIso(row.created_at),
-  };
 }
 
 function rowToSession(row: DbRow): PersistedSession {
@@ -196,7 +163,14 @@ export class ManufacturerRepository {
       .insert(manufacturerInsertRow(input))
       .select()
       .single();
-    if (error) throw translatePostgresError(error);
+    if (error) {
+      // holder_email is the only manufacturer unique index; surface a
+      // validation error instead of the generic serial-collision mapping.
+      if (uniqueViolationOn(error, "holder_email")) {
+        throw validationError("An account with this email already exists.");
+      }
+      throw translatePostgresError(error);
+    }
     return rowToManufacturer(firstRow(data) as DbRow);
   }
 
@@ -250,66 +224,16 @@ export class ManufacturerRepository {
     return rowToManufacturer(firstRow(data) as DbRow);
   }
 
-  /* ---------------------------- OTP challenges --------------------------- */
-
-  async upsertOtpChallenge(input: OtpChallengeInput): Promise<PersistedOtpChallenge> {
-    const { data, error } = await this.db
-      .from("otp_challenges")
-      .upsert(
-        {
-          id: newRecordId(),
-          manufacturer_id: input.manufacturerId,
-          code_hash: input.codeHash,
-          expires_at: input.expiresAt,
-          resend_cooldown_until: input.resendCooldownUntil ?? null,
-        },
-        { onConflict: "manufacturer_id" },
-      )
-      .select()
-      .single();
-    if (error) throw translatePostgresError(error);
-    return rowToOtp(firstRow(data) as DbRow);
-  }
-
-  async findOtpChallenge(manufacturerId: string): Promise<PersistedOtpChallenge | null> {
-    const { data, error } = await this.db
-      .from("otp_challenges")
-      .select()
-      .eq("manufacturer_id", manufacturerId)
-      .maybeSingle();
-    if (error) throw translatePostgresError(error);
-    const row = firstRow(data) as DbRow | null;
-    return row ? rowToOtp(row) : null;
-  }
-
-  async updateOtpChallenge(id: string, input: OtpChallengeUpdate): Promise<void> {
-    const row: DbRow = {};
-    if (input.codeHash !== undefined) row.code_hash = input.codeHash;
-    if (input.expiresAt !== undefined) row.expires_at = input.expiresAt;
-    if (input.attempts !== undefined) row.attempts = input.attempts;
-    if (input.resendCooldownUntil !== undefined) {
-      row.resend_cooldown_until = input.resendCooldownUntil ?? null;
-    }
-    if (Object.keys(row).length === 0) return;
-    const { error } = await this.db.from("otp_challenges").update(row).eq("id", id);
-    throwOnError(error);
-  }
-
-  async deleteOtpChallenge(manufacturerId: string): Promise<void> {
-    const { error } = await this.db
-      .from("otp_challenges")
-      .delete()
-      .eq("manufacturer_id", manufacturerId);
-    throwOnError(error);
-  }
-
   /* ------------------------------- sessions ------------------------------ */
 
   async createSession(input: NewSessionInput): Promise<PersistedSession> {
     const { data, error } = await this.db
       .from("sessions")
       .insert({
-        id: newRecordId(),
+        // Session ids are opaque 256-bit base64url values (43 chars) — the
+        // shape middleware and `auth/session.ts` validate. Record ULIDs
+        // (26 chars) would be rejected by the dashboard route guard.
+        id: randomBytes(32).toString("base64url"),
         manufacturer_id: input.manufacturerId ?? null,
         consumer_id: input.consumerId ?? null,
         role: input.role,

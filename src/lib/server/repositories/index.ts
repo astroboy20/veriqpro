@@ -29,9 +29,6 @@ export {
 export type {
   NewManufacturerInput,
   ManufacturerUpdateInput,
-  OtpChallengeInput,
-  OtpChallengeUpdate,
-  PersistedOtpChallenge,
   NewSessionInput,
   PersistedSession,
 } from "@/lib/server/repositories/manufacturers";

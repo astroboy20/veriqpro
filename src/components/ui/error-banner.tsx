@@ -22,9 +22,6 @@ const CODE_COPY: Record<string, string> = {
     "A product line with this name already exists. Please choose another name.",
   SERIAL_COLLISION:
     "We could not generate a unique code. Please try again shortly.",
-  OTP_INVALID: "The OTP entered is invalid or expired. Request a new code to continue.",
-  OTP_LOCKED_OUT: "Too many attempts. Please request a new OTP to unlock.",
-  OTP_RESEND_COOLDOWN: "Please wait a moment before requesting a new OTP.",
   PASSWORD_POLICY:
     "Password must be at least 8 characters and include uppercase, lowercase, digit, and special characters.",
   RATE_LIMITED: "Too many requests. Please wait a moment and try again.",

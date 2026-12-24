@@ -15,7 +15,7 @@ const ERROR_CODES = Object.keys(ERROR_STATUS) as Array<keyof typeof ERROR_STATUS
 
 describe("foundation: alias resolution and core modules", () => {
   it("imports shared core modules through the @/ alias", () => {
-    expect(ERROR_CODES.length).toBe(16);
+    expect(ERROR_CODES.length).toBe(13);
     expect(typeof ApiError).toBe("function");
   });
 
@@ -63,13 +63,13 @@ describe("foundation: alias resolution and core modules", () => {
   });
 
   it("ApiError exposes code, status, and the JSON error envelope", () => {
-    const err = new ApiError("OTP_LOCKED_OUT", "Too many attempts.");
-    expect(err.code).toBe("OTP_LOCKED_OUT");
+    const err = new ApiError("RATE_LIMITED", "Too many requests.");
+    expect(err.code).toBe("RATE_LIMITED");
     expect(err.status).toBe(429);
-    expect(err.message).toBe("Too many attempts.");
+    expect(err.message).toBe("Too many requests.");
     const envelope: ApiErrorEnvelope = err.toJson();
-    expect(envelope.error.code).toBe("OTP_LOCKED_OUT");
-    expect(envelope.error.message).toBe("Too many attempts.");
+    expect(envelope.error.code).toBe("RATE_LIMITED");
+    expect(envelope.error.message).toBe("Too many requests.");
   });
 
   it("errorToJson serializes unknown values into envelope-shaped output", () => {
@@ -83,7 +83,6 @@ describe("foundation: alias resolution and core modules", () => {
     resetServerEnvCache();
     for (const key of [
       "SESSION_SECRET",
-      "OTP_SECRET",
       "SUPABASE_URL",
       "SUPABASE_SERVICE_ROLE_KEY",
       "SUPABASE_ANON_KEY",
@@ -96,25 +95,20 @@ describe("foundation: alias resolution and core modules", () => {
     } catch (error) {
       const missingError = error as MissingEnvError;
       expect(missingError.name).toBe("MissingEnvError");
-      // Every REQUIRED server secret is named; RESEND_API_KEY is optional and
-      // therefore deliberately absent from the fail-fast list.
+      // Every REQUIRED server secret is named.
       for (const key of [
         "SESSION_SECRET",
-        "OTP_SECRET",
         "SUPABASE_URL",
         "SUPABASE_SERVICE_ROLE_KEY",
         "SUPABASE_ANON_KEY",
       ]) {
         expect(missingError.message).toContain(key);
       }
-      expect(missingError.missing).not.toContain("RESEND_API_KEY");
     }
     process.env.SESSION_SECRET = "test-session-secret";
-    process.env.OTP_SECRET = "test-otp-secret";
     process.env.SUPABASE_URL = "https://test.supabase.co";
     process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-key";
     process.env.SUPABASE_ANON_KEY = "test-anon-key";
-    process.env.RESEND_API_KEY = "test-resend-key";
     resetServerEnvCache();
     expect(getServerEnv().SESSION_SECRET).toBe("test-session-secret");
     resetServerEnvCache();

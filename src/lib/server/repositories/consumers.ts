@@ -23,6 +23,8 @@ import {
 export interface NewConsumerInput {
   email?: string | null;
   displayName?: string | null;
+  /** bcrypt password hash (cost 12), server-only; never mapped onto `Consumer`. */
+  passwordHash?: string | null;
 }
 
 export interface NewLedgerEntryInput {
@@ -64,6 +66,7 @@ export class ConsumerRepository {
         id: newRecordId(),
         email: input.email ?? null,
         display_name: input.displayName ?? null,
+        password_hash: input.passwordHash ?? null,
       })
       .select()
       .single();
@@ -91,6 +94,25 @@ export class ConsumerRepository {
     if (error) throw translatePostgresError(error);
     const row = firstRow(data) as DbRow | null;
     return row ? rowToConsumer(row) : null;
+  }
+
+  /**
+   * Credential lookup for the password login path: returns only the id and
+   * password hash (the hash is deliberately excluded from `Consumer` rows so
+   * it can never leak into a client response). Null when no such consumer.
+   */
+  async findCredentialsByEmail(
+    email: string,
+  ): Promise<{ id: string; passwordHash: string | null } | null> {
+    const { data, error } = await this.db
+      .from("consumers")
+      .select("id, password_hash")
+      .eq("email", email)
+      .maybeSingle();
+    if (error) throw translatePostgresError(error);
+    const row = firstRow(data) as DbRow | null;
+    if (!row) return null;
+    return { id: String(row.id), passwordHash: textOrNull(row.password_hash) };
   }
 
   async updateProfile(
