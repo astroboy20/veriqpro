@@ -2,12 +2,10 @@
 
 import type { ReactNode } from "react";
 
-import type { SerializedError } from "@reduxjs/toolkit";
-
 import type { ApiClientError } from "@/store/api/base";
 
 import { EmptyState } from "./empty-state";
-import { ErrorBanner } from "./error-banner";
+import { ErrorBanner, type DisplayableError } from "./error-banner";
 import { Skeleton, type SkeletonVariant } from "./skeleton";
 
 /**
@@ -34,7 +32,7 @@ export interface QueryStateProps<T> {
    * Error from RTK Query — may be `ApiClientError`, `SerializedError`, or
    * null/undefined. Normalized to `ApiClientError` internally before display.
    */
-  error?: ApiClientError | SerializedError | null;
+  error?: DisplayableError;
   /** True when the query fulfilled with an empty result (list/array/0 rows). */
   isEmpty?: boolean;
   /** Retry callback wired to refetch/re-dispatch. */
@@ -60,17 +58,15 @@ export interface QueryStateProps<T> {
 
 /** Coerce any RTK Query error shape into the display-safe `ApiClientError`. */
 function toApiClientError(
-  err: ApiClientError | SerializedError | null | undefined,
+  err: DisplayableError,
 ): ApiClientError {
   if (!err) {
     return { status: 0, code: "UNKNOWN_ERROR", message: "The request could not be completed." };
   }
-  // ApiClientError always has `status` as a number field.
   if ("status" in err && typeof (err as ApiClientError).status === "number") {
     return err as ApiClientError;
   }
-  // SerializedError has `message` and optionally `name`/`code` as strings.
-  const se = err as SerializedError;
+  const se = err as { code?: string; message?: string };
   return {
     status: 0,
     code: se.code ?? "UNKNOWN_ERROR",

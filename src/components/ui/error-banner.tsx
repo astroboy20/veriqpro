@@ -1,7 +1,8 @@
 "use client";
 
-import { ApiClientError } from "@/store/api/base";
+import type { SerializedError } from "@reduxjs/toolkit";
 
+import type { ApiClientError } from "@/store/api/base";
 import { cn } from "@/lib/utils";
 
 /**
@@ -33,6 +34,35 @@ const CODE_COPY: Record<string, string> = {
   UNKNOWN_ERROR: "Something went wrong on our side. Please try again.",
 };
 
+/**
+ * Any error shape that can come from RTK Query:
+ * - `ApiClientError` — our normalized shape with required `status`, `code`, `message`
+ * - `SerializedError` — Redux's fallback shape where `code` and `message` are optional
+ * - A plain object with just `code` and/or `message` (manual construction)
+ */
+export type DisplayableError =
+  | ApiClientError
+  | SerializedError
+  | Pick<ApiClientError, "code" | "message">
+  | null
+  | undefined;
+
+/** Normalize any error shape down to `{ code, message }` for display. */
+function normalize(err: DisplayableError): { code: string; message: string } {
+  if (!err) return { code: "UNKNOWN_ERROR", message: "Something went wrong. Please try again." };
+  const code =
+    typeof (err as { code?: unknown }).code === "string" &&
+    (err as { code: string }).code.length > 0
+      ? (err as { code: string }).code
+      : "UNKNOWN_ERROR";
+  const message =
+    typeof (err as { message?: unknown }).message === "string" &&
+    (err as { message: string }).message.length > 0
+      ? (err as { message: string }).message
+      : "Something went wrong. Please try again.";
+  return { code, message };
+}
+
 /** Shared error surface mapped from `error.code` to friendly copy. */
 export function ErrorBanner({
   error,
@@ -40,24 +70,24 @@ export function ErrorBanner({
   onRetry,
   className,
 }: {
-  /** Typed RTK Query error (normalized by the shared base query). */
-  error?: Pick<ApiClientError, "code" | "message"> | null;
-  /** Direct message override (e.g. mutation `.error.data.message`). */
+  /**
+   * Any RTK Query error — `ApiClientError`, `SerializedError`, or a plain
+   * `{ code, message }` object. Normalized internally before display so
+   * callers never need to cast.
+   */
+  error?: DisplayableError;
+  /** Direct message override — takes precedence over the taxonomy copy. */
   message?: string;
   onRetry?: () => void;
   className?: string;
 }) {
-  const code = error?.code;
-  const copy =
-    message ??
-    (code && CODE_COPY[code]) ??
-    error?.message ??
-    "Something went wrong. Please try again.";
+  const { code, message: rawMessage } = normalize(error);
+  const copy = message ?? (CODE_COPY[code]) ?? rawMessage;
 
   return (
     <div
       role="alert"
-      data-error-code={code ?? "UNKNOWN"}
+      data-error-code={code}
       className={cn(
         "flex flex-col items-start justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-foreground sm:flex-row sm:items-center",
         className,
