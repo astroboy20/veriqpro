@@ -56,8 +56,7 @@ export interface ProductLineRouteDeps {
 
 /** Extract `:id` params from the App Router context (Promise-shaped). */
 export async function productLineIdFrom(
-
-  context: { params?: Promise<Record<string, string | string[] | undefined>> },
+  context: { params: Promise<Record<string, string | string[] | undefined>> },
 ): Promise<string> {
   const parsed = await parseParams(
     { params: context.params },
@@ -127,7 +126,7 @@ export function createGetProductLineRoute(deps: ProductLineRouteDeps = {}) {
   return withApi(
     async (
       request: Request,
-      context: { params?: Promise<Record<string, string | string[] | undefined>> },
+      context: { params: Promise<Record<string, string | string[] | undefined>> },
     ) => {
       const auth = await (deps.authenticate ?? requireManufacturerRequest)(request);
       const id = await productLineIdFrom(context);
@@ -158,7 +157,7 @@ export function createUpdateProductLineRoute(deps: ProductLineRouteDeps = {}) {
   return withApi(
     async (
       request: Request,
-      context: { params?: Promise<Record<string, string | string[] | undefined>> },
+      context: { params: Promise<Record<string, string | string[] | undefined>> },
     ) => {
       const auth = await (deps.authenticate ?? requireManufacturerRequest)(request);
       const id = await productLineIdFrom(context);
@@ -237,7 +236,7 @@ export function createDeleteProductLineRoute(deps: ProductLineRouteDeps = {}) {
   return withApi(
     async (
       request: Request,
-      context: { params?: Promise<Record<string, string | string[] | undefined>> },
+      context: { params: Promise<Record<string, string | string[] | undefined>> },
     ) => {
       const auth = await (deps.authenticate ?? requireManufacturerRequest)(request);
       const id = await productLineIdFrom(context);

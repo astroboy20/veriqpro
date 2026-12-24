@@ -193,7 +193,7 @@ export function parseQuery<T>(request: Request, schema: z.ZodType<T>): T {
 
 /** Parse path/route params (App Router supplies them as a Promise). */
 export async function parseParams<T>(
-  context: ApiHandlerContext,
+  context: { params?: Promise<Record<string, string | string[] | undefined>> },
   schema: z.ZodType<T>,
 ): Promise<T> {
   const raw = (await context.params) ?? {};

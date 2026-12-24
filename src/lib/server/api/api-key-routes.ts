@@ -109,7 +109,7 @@ export function createRevokeApiKeyRoute(deps: ApiKeyRouteDeps = {}) {
   return withApi(
     async (
       request: Request,
-      context: { params?: Promise<Record<string, string | string[] | undefined>> },
+      context: { params: Promise<Record<string, string | string[] | undefined>> },
     ) => {
       const auth = await (deps.authenticate ?? defaultAuthenticate)(request);
       const { id } = await parseParams({ params: context.params }, apiKeyParamsSchema);

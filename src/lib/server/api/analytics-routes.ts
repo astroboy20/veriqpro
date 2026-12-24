@@ -210,7 +210,7 @@ export function createResolveAlertRoute(deps: AnalyticsRouteDeps = {}) {
   return withApi(
     async (
       request: Request,
-      context: { params?: Promise<Record<string, string | string[] | undefined>> },
+      context: { params: Promise<Record<string, string | string[] | undefined>> },
     ): Promise<AlertDto> => {
       const auth = await (deps.authenticate ?? requireManufacturerRequest)(request);
       const { id } = await parseParams(context, alertParamsSchema);
