@@ -112,7 +112,7 @@ export function createRevokeApiKeyRoute(deps: ApiKeyRouteDeps = {}) {
       context: { params: Promise<Record<string, string | string[] | undefined>> },
     ) => {
       const auth = await (deps.authenticate ?? defaultAuthenticate)(request);
-      const { id } = await parseParams({ params: context.params }, apiKeyParamsSchema);
+      const { id } = await parseParams(context, apiKeyParamsSchema);
       const revoked = await auth.repositories.apiKeys.revokeOwned(
         id,
         auth.manufacturerId,

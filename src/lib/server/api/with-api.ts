@@ -40,9 +40,14 @@ export interface ApiSuccessEnvelope<T> {
 /** Route-handler result: a payload (wrapped as `{ data }`) or a raw Response. */
 export type ApiHandlerResult<T> = T | Response;
 
-/** Route-handler context: Next.js App Router shape (params arrive as a Promise). */
+/**
+ * Route-handler context: Next.js 15 App Router shape.
+ * `params` is always a non-optional `Promise` — the optional form
+ * (`Promise | undefined`) is rejected by the Next.js type checker on
+ * every exported route handler, including those that never use params.
+ */
 export interface ApiHandlerContext {
-  params?: Promise<Record<string, string | string[] | undefined>>;
+  params: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export type ApiHandler<T, C extends ApiHandlerContext = ApiHandlerContext> = (
@@ -191,12 +196,12 @@ export function parseQuery<T>(request: Request, schema: z.ZodType<T>): T {
   return assertZod(schema, raw);
 }
 
-/** Parse path/route params (App Router supplies them as a Promise). */
+/** Parse path/route params (App Router supplies them as a non-optional Promise). */
 export async function parseParams<T>(
-  context: { params?: Promise<Record<string, string | string[] | undefined>> },
+  context: { params: Promise<Record<string, string | string[] | undefined>> },
   schema: z.ZodType<T>,
 ): Promise<T> {
-  const raw = (await context.params) ?? {};
+  const raw = await context.params;
   const flat: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(raw)) {
     flat[key] = Array.isArray(value) ? value[0] : value;

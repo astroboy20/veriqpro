@@ -58,10 +58,7 @@ export interface ProductLineRouteDeps {
 export async function productLineIdFrom(
   context: { params: Promise<Record<string, string | string[] | undefined>> },
 ): Promise<string> {
-  const parsed = await parseParams(
-    { params: context.params },
-    productLineParamsSchema,
-  );
+  const parsed = await parseParams(context, productLineParamsSchema);
   return parsed.id;
 }
 
