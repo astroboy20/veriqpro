@@ -384,19 +384,8 @@ export default function ScanPage() {
       {/* Branding header */}
       <header className="border-b border-border/40 bg-white/60 px-4 py-3 backdrop-blur dark:bg-slate-900/60">
         <div className="mx-auto flex max-w-sm items-center gap-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/images/mizar/fmcg-logo.png"
-            alt="Mizar Amazing Foods"
-            className="h-9 w-auto rounded-md bg-brand-deep px-1 py-0.5"
-          />
-          <span className="leading-tight">
-            <span className="block text-base font-bold tracking-tight text-primary">
-              Mizar Amazing Foods
-            </span>
-            <span className="block text-sm text-muted-foreground">
-              Secured by VeriQPro
-            </span>
+          <span className="text-xl font-bold tracking-tight text-primary">
+            VeriQPro
           </span>
           <span className="ml-auto rounded-full bg-accent px-3 py-1 text-sm font-medium text-accent-foreground">
             Scan product

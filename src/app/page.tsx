@@ -15,45 +15,6 @@ import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 
-const PRODUCTS = [
-  {
-    name: "Mizar Amazing Rice",
-    image: "/images/mizar/amazing-rice.webp",
-    blurb: "Premium Nigerian long-grain rice, cleaned and milled for clean grains and satisfying meals.",
-    unit: "5 kg packs",
-  },
-  {
-    name: "Mizar Amazing Soya Oil",
-    image: "/images/mizar/amazing-soy-oil.png",
-    blurb: "Refined soybean cooking oil for everyday frying, cooking, and baking.",
-    unit: "Household & food-service bottles",
-  },
-  {
-    name: "Mizar Amazing Palm Oil",
-    image: "/images/mizar/amazing-palm-oil.png",
-    blurb: "Natural Nigerian red palm oil from locally sourced palm fruit.",
-    unit: "Preserved colour & flavour",
-  },
-  {
-    name: "Habanero Pepper Spice",
-    image: "/images/mizar/habanero-pepper-spice.webp",
-    blurb: "Finely milled West African pepper for consistent heat in every pack.",
-    unit: "Spice range",
-  },
-  {
-    name: "Ginger Powder Spice",
-    image: "/images/mizar/ginger-powder-spice.webp",
-    blurb: "Natural aromatic ginger, carefully dried and ground.",
-    unit: "Spice range",
-  },
-  {
-    name: "Garlic Powder Spice",
-    image: "/images/mizar/garlic-powder-spice.webp",
-    blurb: "Organically milled garlic with the savoury flavour of fresh garlic.",
-    unit: "Spice range",
-  },
-];
-
 const STEPS = [
   {
     title: "Scan the code on the pack",
@@ -127,9 +88,13 @@ const FAQS = [
 export default function Home() {
   const router = useRouter();
 
-  // Scroll-reveal: elements tagged `data-reveal` settle in once observed.
+  // Scroll-reveal: opt elements into the hidden start state only once JS
+  // is running (content stays visible without JS), reveal on intersection,
+  // and force-reveal anything still pending after a grace timeout.
   useEffect(() => {
     const elements = document.querySelectorAll<HTMLElement>("[data-reveal]");
+    if (!("IntersectionObserver" in window)) return;
+    elements.forEach((el) => el.classList.add("reveal-init"));
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -142,7 +107,14 @@ export default function Home() {
       { threshold: 0.12 },
     );
     elements.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+    const fallback = window.setTimeout(() => {
+      elements.forEach((el) => el.classList.add("is-revealed"));
+      observer.disconnect();
+    }, 2500);
+    return () => {
+      window.clearTimeout(fallback);
+      observer.disconnect();
+    };
   }, []);
 
   return (
@@ -150,8 +122,8 @@ export default function Home() {
       {/* Header */}
       <header className="sticky top-0 z-40 border-b border-border bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3 sm:px-8">
-          <span className="text-xl font-bold tracking-tight text-brand-deep">
-            Veri<span className="text-brand">Q</span>Pro
+          <span className="text-xl font-bold tracking-tight text-foreground">
+            Veri<span className="text-primary">Q</span>Pro
           </span>
           <nav className="hidden items-center gap-7 text-sm font-medium text-muted-foreground md:flex">
             <a href="#how" className="transition-colors hover:text-foreground">
@@ -159,9 +131,6 @@ export default function Home() {
             </a>
             <a href="#features" className="transition-colors hover:text-foreground">
               Features
-            </a>
-            <a href="#products" className="transition-colors hover:text-foreground">
-              Protected products
             </a>
             <a href="#faq" className="transition-colors hover:text-foreground">
               FAQ
@@ -198,7 +167,7 @@ export default function Home() {
               Product authentication platform
             </span>
             <h1
-              className="mt-5 animate-slide-up text-4xl font-bold leading-[1.08] tracking-tight text-brand-deep sm:text-5xl lg:text-6xl"
+              className="mt-5 animate-slide-up text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl"
               style={{ animationDelay: "90ms" }}
             >
               Prove every product is genuine.
@@ -218,7 +187,7 @@ export default function Home() {
               <Button
                 variant="brand"
                 size="lg"
-                className="h-14 w-full rounded-full px-8 text-base font-semibold shadow-sm sm:w-auto"
+                className="h-14 rounded-full px-8 text-base font-semibold shadow-sm"
                 onClick={() => router.push("/scan")}
               >
                 <ScanLine />
@@ -227,7 +196,7 @@ export default function Home() {
               <Button
                 variant="outline"
                 size="lg"
-                className="h-14 w-full rounded-full px-8 text-base font-semibold sm:w-auto"
+                className="h-14 rounded-full px-8 text-base font-semibold"
                 onClick={() => router.push("/register")}
               >
                 For manufacturers
@@ -240,7 +209,7 @@ export default function Home() {
               {["No app install", "Works in any mobile browser", "Results in seconds"].map(
                 (point) => (
                   <li key={point} className="flex items-center gap-1.5">
-                    <Check className="h-4 w-4 text-brand" />
+                    <Check className="h-4 w-4 text-primary" />
                     {point}
                   </li>
                 ),
@@ -257,8 +226,8 @@ export default function Home() {
               <div className="flex h-64 items-center justify-center sm:h-72">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/images/mizar/amazing-rice.webp"
-                  alt="Mizar Amazing Rice pack with VeriQPro code"
+                  src="/images/scan.svg"
+                  alt="Scanning a product QR code with a phone"
                   className="max-h-full w-auto max-w-full object-contain"
                 />
               </div>
@@ -267,11 +236,11 @@ export default function Home() {
                   <ShieldCheck className="h-5 w-5" />
                 </span>
                 <div>
-                  <p className="text-base font-semibold text-brand-deep">
+                  <p className="text-base font-semibold">
                     Verified genuine
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    Mizar Amazing Rice · Batch B-2026-001
+                    Example Beverage · Batch B-2026-001
                   </p>
                 </div>
                 <span className="ml-auto rounded-full bg-brand px-3 py-1 text-sm font-semibold text-white">
@@ -279,7 +248,7 @@ export default function Home() {
                 </span>
               </div>
             </div>
-            <div className="absolute -bottom-6 -left-2 flex animate-float items-center gap-3 rounded-2xl border border-border bg-white p-4 shadow-lg motion-reduce:animate-none sm:-left-6">
+            <div className="relative z-10 mx-auto mt-5 flex w-fit animate-float items-center gap-3 rounded-2xl border border-border bg-white p-4 shadow-lg motion-reduce:animate-none">
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent text-accent-foreground">
                 <Trophy className="h-5 w-5" />
               </span>
@@ -292,31 +261,23 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Proof strip */}
-      <section className="border-y border-border bg-[#f7faf8] px-5 py-8 sm:px-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-center gap-6" data-reveal>
+      {/* Platform proof strip */}
+      <section className="border-y border-border bg-muted/40 px-5 py-10 sm:px-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-5" data-reveal>
           <p className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">
-            Now protecting
+            Built for FMCG brands
           </p>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/images/mizar/fmcg-logo.png"
-            alt="Mizar Amazing Foods"
-            className="h-12 w-auto rounded-lg bg-brand-deep px-3 py-1.5"
-          />
           <dl className="grid w-full max-w-3xl grid-cols-3 gap-4 text-center">
             {[
-              { value: "6", label: "Product lines protected" },
-              { value: "14", label: "African markets reached" },
-              { value: "2013", label: "Founded in Lagos" },
+              { value: "HMAC-SHA256", label: "Every code cryptographically signed" },
+              { value: "24h", label: "Counterfeit alert window" },
+              { value: "1,000", label: "Codes per bulk request" },
             ].map((stat) => (
               <div key={stat.label}>
-                <dt className="order-2 mt-1 block text-sm text-muted-foreground">
-                  {stat.label}
-                </dt>
-                <dd className="text-2xl font-bold text-brand-deep sm:text-3xl">
+                <dd className="text-xl font-bold sm:text-3xl">
                   {stat.value}
                 </dd>
+                <dt className="mt-1 text-sm text-muted-foreground">{stat.label}</dt>
               </div>
             ))}
           </dl>
@@ -326,7 +287,7 @@ export default function Home() {
       {/* Problem */}
       <section className="px-5 py-14 sm:px-8 sm:py-16">
         <div className="mx-auto max-w-6xl">
-          <h2 className="max-w-2xl text-2xl font-bold tracking-tight text-brand-deep sm:text-3xl">
+          <h2 className="max-w-2xl text-2xl font-bold tracking-tight sm:text-3xl">
             Counterfeits cost you twice — lost sales, and lost trust.
           </h2>
           <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground">
@@ -371,7 +332,7 @@ export default function Home() {
       {/* How it works */}
       <section id="how" className="border-t border-border px-5 py-14 sm:px-8 sm:py-16">
         <div className="mx-auto max-w-6xl">
-          <h2 className="text-center text-2xl font-bold tracking-tight text-brand-deep sm:text-3xl">
+          <h2 className="text-center text-2xl font-bold tracking-tight sm:text-3xl">
             How VeriQPro works
           </h2>
           <div className="mt-10 grid gap-8 sm:grid-cols-3 sm:gap-4">
@@ -382,7 +343,7 @@ export default function Home() {
                 style={{ transitionDelay: `${i * 120}ms` }}
                 className="text-center sm:text-left"
               >
-                <span className="text-5xl font-bold text-brand-bright">
+                <span className="text-5xl font-bold text-primary/30">
                   {String(i + 1).padStart(2, "0")}
                 </span>
                 <h3 className="mt-3 text-lg font-semibold">{step.title}</h3>
@@ -396,14 +357,14 @@ export default function Home() {
       </section>
 
       {/* Features as outcomes */}
-      <section id="features" className="border-t border-border bg-[#f7faf8] px-5 py-14 sm:px-8 sm:py-16">
+      <section id="features" className="border-t border-border bg-muted/40 px-5 py-14 sm:px-8 sm:py-16">
         <div className="mx-auto max-w-6xl">
-          <h2 className="text-center text-2xl font-bold tracking-tight text-brand-deep sm:text-3xl">
+          <h2 className="text-center text-2xl font-bold tracking-tight sm:text-3xl">
             Built for both sides of the pack
           </h2>
           <div className="mt-10 grid gap-6 lg:grid-cols-2">
             <div data-reveal className="rounded-3xl border border-border bg-white p-6 shadow-sm sm:p-8">
-              <h3 className="text-lg font-bold text-brand-deep">For brands</h3>
+              <h3 className="text-lg font-bold">For brands</h3>
               <ul className="mt-6 space-y-6">
                 {BRAND_FEATURES.map((feature) => (
                   <li key={feature.title} className="flex gap-4">
@@ -428,7 +389,7 @@ export default function Home() {
               </Button>
             </div>
             <div data-reveal style={{ transitionDelay: "120ms" }} className="rounded-3xl border border-border bg-white p-6 shadow-sm sm:p-8">
-              <h3 className="text-lg font-bold text-brand-deep">For shoppers</h3>
+              <h3 className="text-lg font-bold">For shoppers</h3>
               <ul className="mt-6 space-y-6">
                 {SHOPPER_FEATURES.map((feature) => (
                   <li key={feature.title} className="flex gap-4">
@@ -456,53 +417,10 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Protected products */}
-      <section id="products" className="border-t border-border px-5 py-14 sm:px-8 sm:py-16">
-        <div className="mx-auto max-w-6xl">
-          <h2 className="text-center text-2xl font-bold tracking-tight text-brand-deep sm:text-3xl">
-            Mizar Amazing Foods
-          </h2>
-          <p className="mx-auto mt-2 max-w-2xl text-center text-sm leading-relaxed text-muted-foreground">
-            Quality products made for everyday life — every pack carries a
-            VeriQPro code. If it doesn&apos;t verify, VeriQPro flags it as a
-            counterfeit.
-          </p>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {PRODUCTS.map((product, i) => (
-              <article
-                key={product.name}
-                data-reveal
-                style={{ transitionDelay: `${(i % 3) * 100}ms` }}
-                className="overflow-hidden rounded-2xl border border-border bg-white shadow-sm transition-transform duration-300 hover:-translate-y-1 hover:shadow-md motion-reduce:transition-none"
-              >
-                <div className="flex h-56 items-center justify-center bg-white p-6">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={product.image}
-                    alt={product.name}
-                    className="max-h-full w-auto max-w-full object-contain"
-                    loading="lazy"
-                  />
-                </div>
-                <div className="border-t border-border p-5">
-                  <h3 className="text-base font-semibold">{product.name}</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                    {product.blurb}
-                  </p>
-                  <p className="mt-3 inline-block rounded-full bg-accent px-3 py-1 text-sm font-medium text-accent-foreground">
-                    {product.unit}
-                  </p>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* FAQ */}
-      <section id="faq" className="border-t border-border bg-[#f7faf8] px-5 py-14 sm:px-8 sm:py-16">
+      <section id="faq" className="border-t border-border px-5 py-14 sm:px-8 sm:py-16">
         <div className="mx-auto max-w-3xl">
-          <h2 className="text-center text-2xl font-bold tracking-tight text-brand-deep sm:text-3xl">
+          <h2 className="text-center text-2xl font-bold tracking-tight sm:text-3xl">
             Questions, answered
           </h2>
           <div className="mt-8 space-y-3">
@@ -526,7 +444,7 @@ export default function Home() {
       </section>
 
       {/* Final CTA */}
-      <section className="bg-brand-deep px-5 py-16 text-center text-white sm:px-8 sm:py-20">
+      <section className="bg-brand px-5 py-16 text-center text-white sm:px-8 sm:py-20">
         <h2
           data-reveal
           className="mx-auto max-w-2xl text-3xl font-bold tracking-tight sm:text-4xl"
@@ -547,9 +465,8 @@ export default function Home() {
           className="mx-auto mt-8 flex w-full max-w-md flex-col gap-3 sm:flex-row sm:justify-center"
         >
           <Button
-            variant="brand"
             size="lg"
-            className="h-14 flex-1 rounded-full bg-brand-bright px-8 text-base font-semibold shadow-sm hover:bg-brand-bright/85"
+            className="h-14 flex-1 rounded-full bg-white px-8 text-base font-semibold text-brand shadow-sm transition-colors hover:bg-white/90"
             onClick={() => router.push("/scan")}
           >
             <ScanLine />
@@ -567,17 +484,11 @@ export default function Home() {
       </section>
 
       {/* Footer */}
-      <footer className="bg-brand-deep px-5 py-8 text-white sm:px-8">
+      <footer className="bg-brand px-5 py-8 text-white sm:px-8">
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 border-t border-white/15 pt-6 text-center sm:flex-row sm:justify-between sm:text-left">
           <span className="text-lg font-bold tracking-tight">VeriQPro</span>
           <p className="text-sm text-white/75">
-            © 2026 VeriQPro · Mizar Eridanus Consumer Limited ·{" "}
-            <a
-              href="mailto:info@mizareridanus.com"
-              className="underline underline-offset-4 transition-colors hover:text-white"
-            >
-              info@mizareridanus.com
-            </a>
+            © 2026 VeriQPro · All rights reserved.
           </p>
         </div>
       </footer>

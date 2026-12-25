@@ -163,7 +163,7 @@ const StepTwo = () => {
             id="product-line-name"
             value={productLine}
             onChange={(event) => setProductLine(event.target.value)}
-            placeholder="e.g. Mizar Amazing Rice"
+            placeholder="e.g. Malt Drink"
             className="mt-2 rounded-lg border border-input"
           />
         </div>
@@ -175,7 +175,7 @@ const StepTwo = () => {
             id="product-type"
             value={productType}
             onChange={(event) => setProductType(event.target.value)}
-            placeholder="e.g. 5 kg"
+            placeholder="e.g. 50cl"
             className="mt-2 rounded-lg border border-input"
           />
         </div>

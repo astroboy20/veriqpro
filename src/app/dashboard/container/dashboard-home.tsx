@@ -159,12 +159,7 @@ export function DashboardHome() {
     <main className="px-4 py-5 sm:px-6">
       {/* Header */}
       <header className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">Dashboard</h1>
-          <p className="text-sm text-muted-foreground">
-            VeriQPro · Mizar Amazing Foods workspace
-          </p>
-        </div>
+        <h1 className="text-2xl font-semibold">Dashboard</h1>
         <LogoutButton />
       </header>
 

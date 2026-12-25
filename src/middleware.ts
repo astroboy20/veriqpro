@@ -51,7 +51,7 @@ function applySecurityHeaders(response: NextResponse, nonce: string): NextRespon
         isProduction ? "" : " 'unsafe-eval'"
       }`,
       // Product images are served from Supabase Storage signed URLs.
-      "img-src 'self' data: blob: https://*.supabase.co https://mizareridanusfoodandbeverages.com",
+      "img-src 'self' data: blob: https://*.supabase.co",
       "font-src 'self' data:",
       `connect-src 'self'${isProduction ? "" : " ws: http://localhost:*"}`,
       "worker-src 'self' blob:",

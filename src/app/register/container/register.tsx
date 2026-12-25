@@ -249,7 +249,7 @@ const Register = () => {
                   variant="text"
                   value={form.companyName}
                   name="companyName"
-                  placeholder="Mizar Amazing Foods"
+                  placeholder="Acme Foods Ltd"
                   onChange={handleChange}
                 />
                 <InputContainer
@@ -257,7 +257,7 @@ const Register = () => {
                   variant="email"
                   value={form.companyEmail}
                   name="companyEmail"
-                  placeholder="info@mizareridanus.com"
+                  placeholder="info@yourcompany.com"
                   onChange={handleChange}
                 />
                 <InputContainer
@@ -265,7 +265,7 @@ const Register = () => {
                   variant="text"
                   value={form.address}
                   name="address"
-                  placeholder="5 Ajayi Street, Yaba"
+                  placeholder="12 Broad Street"
                   onChange={handleChange}
                 />
                 <InputContainer
@@ -316,7 +316,7 @@ const Register = () => {
                   variant="text"
                   value={form.website}
                   name="website"
-                  placeholder="mizareridanusfoodandbeverages.com"
+                  placeholder="yourcompany.com"
                   onChange={handleChange}
                 />
                 <InputContainer
@@ -324,7 +324,7 @@ const Register = () => {
                   variant="text-area"
                   value={form.description}
                   name="description"
-                  placeholder="Mizar Amazing Foods produces rice, oils and spices for households across Nigeria and Africa..."
+                  placeholder="Tell us about your company..."
                   onChange={handleChange}
                 />
                 <div className="flex flex-col gap-2">
